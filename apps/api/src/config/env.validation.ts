@@ -10,6 +10,7 @@ export const envValidationSchema = Joi.object({
   JWT_REFRESH_EXPIRES_IN: Joi.string().required(),
   WEB_URL: Joi.string().uri().required(),
   LOG_LEVEL: Joi.string().valid('debug', 'info', 'warn', 'error').default('debug'),
+  TRUST_PROXY_HOPS: Joi.number().integer().min(0).default(0),
 });
 
 // @nestjs/config ignores `validationSchema` when `validate` is set, so the

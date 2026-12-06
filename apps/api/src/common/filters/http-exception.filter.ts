@@ -35,7 +35,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     this.logger.error(
-      'Unhandled exception',
+      `Unhandled exception (requestId=${request.requestId})`,
       exception instanceof Error ? exception.stack : undefined,
     );
     response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
