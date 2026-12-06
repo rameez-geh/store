@@ -1,0 +1,9 @@
+{
+  "name": "@store/shared",
+  "private": true,
+  "scripts": {
+    "lint": "echo \"Shared lint starts with implementation\"",
+    "typecheck": "echo \"Shared typecheck starts with implementation\"",
+    "build": "echo \"Shared build starts with implementation\""
+  }
+}

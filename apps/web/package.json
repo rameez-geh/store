@@ -1,0 +1,11 @@
+{
+  "name": "@store/web",
+  "private": true,
+  "scripts": {
+    "dev": "echo \"Web implementation starts in Step 6\"",
+    "test": "echo \"Web tests start in Step 6\"",
+    "lint": "echo \"Web lint starts in Step 6\"",
+    "typecheck": "echo \"Web typecheck starts in Step 6\"",
+    "build": "echo \"Web build starts in Step 6\""
+  }
+}

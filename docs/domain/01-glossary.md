@@ -1,0 +1,13 @@
+# Glossary
+
+- **User:** An authenticated person with a role and account status.
+- **Sign-in name:** The unique, changeable identifier a user signs in with.
+- **SUPERADMIN:** The single protected system owner. Manages ADMIN accounts only.
+- **Managing user:** The role allowed to manage an account: SUPERADMIN for ADMINs, ADMIN for all other roles.
+- **Session (refresh family):** The refresh tokens derived from one sign-in. Absolute 30-day lifetime.
+- **Access token:** A short-lived signed token naming a user and session, validated against the database on every request.
+- **Refresh token:** A rotating secret issued as an HttpOnly cookie, stored only as a hash.
+- **Audit log:** Immutable evidence of authentication and user-management actions.
+- **Radioactive source:** A sealed source (e.g. Ir-192, Se-75) used for industrial radiography. Regulated; tracked in its own module.
+- **Calibration:** A dated certificate showing an instrument is within tolerance until its due date. Valid calibration is required to issue the instrument.
+- **Batch:** A consumable lot with its own expiry date and quantity.

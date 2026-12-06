@@ -1,0 +1,88 @@
+# Roadmap
+
+Owner: Muhammed Rameez. Lead engineer: syamx AI. Updated 2026-12-06.
+
+Each phase ends deployable, with green CI and updated docs. Phases are ordered by risk and dependency, not by date. One developer, so phases stay small.
+
+## Phase 0: Foundation hardening (now)
+
+Goal: a trustworthy base before any feature code.
+
+- [ ] `git init`, first commit, push to a GitHub remote so CI runs.
+- [ ] Add a `commit-msg` Husky hook so commitlint actually runs.
+- [ ] Choose the runtime baseline while the code is still tiny: Node 24 LTS (`.nvmrc` says 22, which reaches end of life in April 2027). Upgrade NestJS 11 to 12 and Prisma 6 to 7 now or never.
+- [x] Fix env validation (the Joi schema was silently skipped).
+- [ ] Make `docker-compose.test.yml` work. Today `api-test` runs `npm test` in the production image, which has no sources or Jest config.
+- [ ] Add a Postgres service to CI for integration tests.
+- [ ] API Dockerfile: non-root user, prune dev dependencies, `HEALTHCHECK`, run migrations as a separate step.
+- [ ] Remove Redis and MinIO from Compose until a phase needs them (ADR 0005 removes the auth need for Redis).
+- [ ] API basics: `enableShutdownHooks`, `cookie-parser`, `trust proxy`, global `/api` prefix, structured logs with secret redaction, sign-in rate limiting.
+- [ ] Bound and validate the incoming `x-request-id` header.
+
+## Phase 1: Authentication and users, API (Release 0.1)
+
+Rules: `docs/domain/02-business-rules.md`. Blocked by open questions 1 to 4.
+
+- Prisma schema and first migration: User, Session, RefreshToken, AuditLog. DB constraints: single SUPERADMIN, case-insensitive unique sign-in name.
+- SUPERADMIN bootstrap from environment variables (outside production), plus a server-side password-reset command.
+- Argon2id hashing. Login, refresh rotation with reuse detection, logout, logout-all, `/auth/me`, change password.
+- Auth guard per ADR 0005. A role guard. A `mustChangePassword` gate.
+- User management with managing-role scope. Lockout, unlock, reset, revoke sessions.
+- Audit log writes (in the same transaction) and a list endpoint.
+- Unit tests plus integration tests against real PostgreSQL, covering every failure and reuse path.
+
+## Phase 2: Web app shell (Release 0.2)
+
+- Vite + React + Router + TanStack Query + RHF/Zod. Tailwind.
+- `packages/shared`: roles, Zod schemas (password 8 to 16), DTO types.
+- Login, forced change password, protected and role-aware routes, in-memory access token with silent refresh.
+- Users admin screens, audit log list.
+- One Playwright flow (see the test plan).
+
+## Phase 3: On-prem pilot readiness (Release 0.3)
+
+Ship auth to the company server before inventory, to prove the deploy path.
+
+- Reverse proxy with TLS, Secure/SameSite cookies, production env checklist.
+- `prisma migrate deploy` in the release procedure. Documented rollback.
+- Nightly `pg_dump` backups and a restore test that has actually been run.
+- Health monitoring and log retention. Runbook updated.
+
+## Phase 4: Catalog and locations
+
+- Item catalog: serialized equipment types vs consumables. Flags for "requires calibration" and "radioactive source".
+- Stores and storage locations.
+- CSV import with a dry-run validation report, and CSV export.
+
+## Phase 5: Consumables ledger with batch and expiry
+
+- Append-only stock movement ledger (receive, issue, return, consume, adjust) with reason codes.
+- Batch and expiry on every consumable movement. DB constraint: balances never negative.
+- Expired batches cannot be issued (open question 9: hard block or override). FEFO suggestion.
+- Current stock by store, item, and batch. Expiring-soon list.
+
+## Phase 6: Serialized equipment, custody, calibration gate
+
+- Equipment registry: serial, status, location, current custodian.
+- Issue and return with condition, job or reason link, technician acknowledgement.
+- Calibration records (certificate number, date, due date, optional file, which brings in object storage). Issue is blocked unless calibration is valid on the issue date.
+- Custody view per technician. Damage and loss flows. History is never deleted.
+
+## Phase 7: Radioactive sources (with the regulation team)
+
+Starts with a discovery session with the regulation team / RSO. Blocked by open questions 5 and 6.
+
+- Source registry: isotope, serial, activity at reference date with computed current activity (decay), container/exposure device, leak-test due dates.
+- Custody with stricter rules: authorized and certified holders only, daily/site location log, return deadlines.
+- Separate audit trail views and regulatory reports in the regulator's required format.
+- Stricter invariants. Every source movement is double-recorded (issuer and receiver).
+
+## Phase 8: Visibility and control
+
+- Dashboards: stock, custody, overdue returns, calibration and expiry due.
+- Permission matrix (configurable RBAC) that replaces fixed role checks, including audit-log visibility.
+- Notifications for calibration due, batch expiry, leak test due, and overdue returns.
+
+## Later, only after validated need
+
+Barcode/QR scanning, mobile or offline field use, procurement, finance integration, inspection-reporting integration.
