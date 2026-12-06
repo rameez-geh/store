@@ -17,60 +17,36 @@ services:
       timeout: 5s
       retries: 10
 
-  redis:
-    image: redis:8-alpine
-    ports:
-      - '6379:6379'
-    healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  # minio:
-  #   image: minio/minio:latest
-  #   command: server /data --console-address ":9001"
-  #   environment:
-  #     MINIO_ROOT_USER: minio
-  #     MINIO_ROOT_PASSWORD: minio123
-  #   ports:
-  #     - '9000:9000'
-  #     - '9001:9001'
-  #   volumes:
-  #     - store-minio:/data
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://store:store@postgres:5432/store?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+      target: runtime
     environment:
       NODE_ENV: development
       PORT: 3000
       DATABASE_URL: postgresql://store:store@postgres:5432/store?schema=public
-      REDIS_URL: redis://redis:6379
       WEB_URL: http://localhost:5173
       JWT_ACCESS_SECRET: development-access-secret-change-before-production
       JWT_REFRESH_SECRET: development-refresh-secret-change-before-production
       JWT_ACCESS_EXPIRES_IN: 15m
       JWT_REFRESH_EXPIRES_IN: 30d
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
       - '3000:3000'
 
-  web:
-    build:
-      context: ./apps/web
-    environment:
-      VITE_API_URL: http://localhost:3000
-    depends_on:
-      - api
-    ports:
-      - '5173:5173'
-
 volumes:
   store-postgres:
-  store-minio:

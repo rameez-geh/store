@@ -9,38 +9,22 @@ services:
       POSTGRES_PASSWORD: store_test
     ports:
       - '5433:5432'
-    volumes:
-      - store-test-postgres:/var/lib/postgresql
+    tmpfs:
+      - /var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U store_test -d store_test']
       interval: 5s
       timeout: 5s
       retries: 10
 
-  redis-test:
-    image: redis:8-alpine
-    ports:
-      - '6380:6379'
-
-  minio-test:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: minio_test
-      MINIO_ROOT_PASSWORD: minio_test123
-    ports:
-      - '9002:9000'
-      - '9003:9001'
-
   api-test:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    command: ['npm', 'test', '--workspace=@store/api']
+      target: test
     environment:
       NODE_ENV: test
       DATABASE_URL: postgresql://store_test:store_test@postgres-test:5432/store_test?schema=public
-      REDIS_URL: redis://redis-test:6379
       WEB_URL: http://localhost:5173
       JWT_ACCESS_SECRET: test-access-secret-change-only-for-tests
       JWT_REFRESH_SECRET: test-refresh-secret-change-only-for-tests
@@ -49,6 +33,3 @@ services:
     depends_on:
       postgres-test:
         condition: service_healthy
-
-volumes:
-  store-test-postgres:

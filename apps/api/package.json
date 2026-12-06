@@ -12,7 +12,9 @@
     "lint": "eslint \"src/**/*.ts\"",
     "typecheck": "tsc --noEmit",
     "build": "nest build",
-    "prisma:generate": "prisma generate"
+    "predev": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy"
   },
   "jest": {
     "moduleFileExtensions": [

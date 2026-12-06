@@ -9,7 +9,6 @@ export const envValidationSchema = Joi.object({
   JWT_ACCESS_EXPIRES_IN: Joi.string().required(),
   JWT_REFRESH_EXPIRES_IN: Joi.string().required(),
   WEB_URL: Joi.string().uri().required(),
-  REDIS_URL: Joi.string().uri().optional(),
   LOG_LEVEL: Joi.string().valid('debug', 'info', 'warn', 'error').default('debug'),
 });
 
