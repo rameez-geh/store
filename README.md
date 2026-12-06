@@ -6,7 +6,7 @@ This repository is in the authentication and authorization phase. Inventory, equ
 
 ## Prerequisites
 
-- Node.js 22 (`.nvmrc`)
+- Node.js 24 (`.nvmrc`)
 - npm 10 or later
 - Docker Desktop or Docker Engine with Compose
 - PostgreSQL client tools for database inspection (optional)
