@@ -25,7 +25,7 @@ Current phase: see `docs/product/roadmap.md`. Release 0.1 covers authentication 
 
 ## Structure
 
-- `apps/api`: modular NestJS backend (Prisma schema in `apps/api/prisma`)
+- `apps/api`: modular NestJS backend, CommonJS. Prisma schema in `apps/api/prisma`, config in `apps/api/prisma.config.ts`. The generated client lives in `apps/api/src/generated` (gitignored; import from `../generated/prisma/client`). All routes are under `/api`.
 - `apps/web`: React frontend
 - `packages/shared`: types and validation shared by apps
 - `docs`: product, domain, architecture, feature, and operations documentation
@@ -73,6 +73,7 @@ Ask before inventing business rules outside the written requirements.
 - Do not skip failure and reuse cases for refresh tokens.
 - Test every role against every user-management endpoint (allowed and forbidden).
 - Keep the Playwright suite limited to critical flows.
+- API Jest runs with `--experimental-vm-modules` so CommonJS code can load ESM packages (NestJS 12, Prisma 7). Do not switch the API to ESM or Vitest without an ADR.
 
 ## Git and release
 
@@ -82,7 +83,8 @@ Ask before inventing business rules outside the written requirements.
 
 ## Database
 
-- Use Prisma versioned migrations.
+- Use Prisma versioned migrations. They run as a one-off job (`migrate` image stage), never at API start-up.
+- Dependency versions for Node, PostgreSQL, NestJS, and Prisma are pinned. Upgrades are deliberate, one per commit. Prisma install scripts are allowed per exact version in root `allowScripts`.
 - Protect correctness with database constraints.
 - Never store plaintext passwords or refresh tokens.
 - Seed credentials only through environment variables outside production.
@@ -96,7 +98,7 @@ Ask before inventing business rules outside the written requirements.
 
 ## Environment
 
-- Dev machine is Windows with PowerShell. Write PowerShell commands, or use npm scripts.
+- Dev machine is Windows with PowerShell. Write PowerShell commands, or use npm scripts. PowerShell reports native stderr as exit code 1; check the real output before assuming a failure.
 - Config is validated in `apps/api/src/config/env.validation.ts`. Add every new env var there and to `.env.example`.
 
 ## Agent working notes
@@ -113,8 +115,10 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
-npm exec --workspace=@store/api -- prisma migrate dev
-npm exec --workspace=@store/api -- prisma migrate deploy
+npm run format:check
+npm run db:migrate --workspace=@store/api
+npm run db:deploy --workspace=@store/api
 docker compose up --build
 docker compose down
+docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from api-test
 ```

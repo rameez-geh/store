@@ -4,20 +4,22 @@ Owner: Muhammed Rameez. Lead engineer: syamx AI. Updated 2026-12-06.
 
 Each phase ends deployable, with green CI and updated docs. Phases are ordered by risk and dependency, not by date. One developer, so phases stay small.
 
-## Phase 0: Foundation hardening (now)
+## Phase 0: Foundation hardening (done 2026-12-06, apart from the remote)
 
 Goal: a trustworthy base before any feature code.
 
-- [ ] `git init`, first commit, push to a GitHub remote so CI runs.
-- [ ] Add a `commit-msg` Husky hook so commitlint actually runs.
-- [ ] Choose the runtime baseline while the code is still tiny: Node 24 LTS (`.nvmrc` says 22, which reaches end of life in April 2027). Upgrade NestJS 11 to 12 and Prisma 6 to 7 now or never.
+- [x] `git init` and first commit. LF line endings enforced (`.gitattributes`).
+- [ ] Push to a GitHub remote so CI runs (owner action).
+- [x] `commit-msg` Husky hook, so commitlint runs locally and in CI on PRs.
+- [x] Runtime baseline pinned: Node.js 24, PostgreSQL 18, NestJS 12, Prisma 7.10.1 (exact).
 - [x] Fix env validation (the Joi schema was silently skipped).
-- [ ] Make `docker-compose.test.yml` work. Today `api-test` runs `npm test` in the production image, which has no sources or Jest config.
-- [ ] Add a Postgres service to CI for integration tests.
-- [ ] API Dockerfile: non-root user, prune dev dependencies, `HEALTHCHECK`, run migrations as a separate step.
-- [ ] Remove Redis and MinIO from Compose until a phase needs them (ADR 0005 removes the auth need for Redis).
-- [ ] API basics: `enableShutdownHooks`, `cookie-parser`, `trust proxy`, global `/api` prefix, structured logs with secret redaction, sign-in rate limiting.
-- [ ] Bound and validate the incoming `x-request-id` header.
+- [x] `docker-compose.test.yml` runs the test suite from a dedicated `test` image stage against a throwaway Postgres.
+- [x] CI: Postgres service, format check, commitlint, migrations applied to a fresh DB, Docker image build.
+- [x] API Dockerfile: non-root user, production dependencies only, `HEALTHCHECK`, separate `migrate` stage.
+- [x] Redis, MinIO, and the web stub removed from Compose.
+- [x] API basics: `enableShutdownHooks`, `cookie-parser`, `trust proxy` (`TRUST_PROXY_HOPS`), global `/api` prefix, JSON logs in production.
+- [x] Bound and validate the incoming `x-request-id` header.
+- [ ] Verify `docker compose up --build` and the test Compose file on a machine with Docker running.
 
 ## Phase 1: Authentication and users, API (Release 0.1)
 
@@ -28,6 +30,7 @@ Rules: `docs/domain/02-business-rules.md`. Blocked by open questions 1 to 4.
 - Argon2id hashing. Login, refresh rotation with reuse detection, logout, logout-all, `/auth/me`, change password.
 - Auth guard per ADR 0005. A role guard. A `mustChangePassword` gate.
 - User management with managing-role scope. Lockout, unlock, reset, revoke sessions.
+- Per-IP rate limiting on sign-in and refresh (`@nestjs/throttler`), in addition to per-account lockout.
 - Audit log writes (in the same transaction) and a list endpoint.
 - Unit tests plus integration tests against real PostgreSQL, covering every failure and reuse path.
 
