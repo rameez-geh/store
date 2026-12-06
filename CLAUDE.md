@@ -16,7 +16,7 @@ Current phase: see `docs/product/roadmap.md`. Release 0.1 covers authentication 
 ## Stack
 
 - NestJS and TypeScript
-- PostgreSQL 19 and Prisma
+- PostgreSQL 18 and Prisma 7 (versions pinned; Node.js 24, NestJS 12)
 - React, TypeScript, Vite, React Router, TanStack Query
 - React Hook Form and Zod
 - Tailwind CSS

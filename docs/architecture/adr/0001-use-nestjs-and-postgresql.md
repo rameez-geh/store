@@ -2,7 +2,7 @@
 
 ## Decision
 
-Use NestJS for the API and PostgreSQL 19 for persistent storage.
+Use NestJS for the API and PostgreSQL 18 for persistent storage.
 
 ## Reason
 
