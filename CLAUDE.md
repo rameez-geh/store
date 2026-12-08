@@ -25,7 +25,7 @@ Current phase: see `docs/product/roadmap.md`. Release 0.1 covers authentication 
 
 ## Structure
 
-- `apps/api`: modular NestJS backend, CommonJS. Prisma schema in `apps/api/prisma`, config in `apps/api/prisma.config.ts`. The generated client lives in `apps/api/src/generated` (gitignored; import from `../generated/prisma/client`). All routes are under `/api`.
+- `apps/api`: modular NestJS backend, native ESM (ADR 0006). Relative imports end in `.js`. Prisma schema in `apps/api/prisma`, config in `apps/api/prisma.config.ts`. The generated client lives in `apps/api/src/generated` (gitignored; import from `../generated/prisma/client.js`). All routes are under `/api`.
 - `apps/web`: React frontend
 - `packages/shared`: types and validation shared by apps
 - `docs`: product, domain, architecture, feature, and operations documentation
@@ -74,7 +74,7 @@ Ask before inventing business rules outside the written requirements.
 - Do not skip failure and reuse cases for refresh tokens.
 - Test every role against every user-management endpoint (allowed and forbidden).
 - Keep the Playwright suite limited to critical flows.
-- API Jest runs with `--experimental-vm-modules` so CommonJS code can load ESM packages (NestJS 12, Prisma 7). Do not switch the API to ESM or Vitest without an ADR.
+- API tests use Vitest. Import `describe`, `it`, `expect`, and `vi` from `vitest` (no globals).
 
 ## Git and release
 

@@ -19,7 +19,8 @@ Goal: a trustworthy base before any feature code.
 - [x] Redis, MinIO, and the web stub removed from Compose.
 - [x] API basics: `enableShutdownHooks`, `cookie-parser`, `trust proxy` (`TRUST_PROXY_HOPS`), global `/api` prefix, JSON logs in production.
 - [x] Bound and validate the incoming `x-request-id` header.
-- [ ] Verify `docker compose up --build` and the test Compose file on a machine with Docker running.
+- [x] Verified `docker compose up --build` and the test Compose file locally. CI now smoke-tests the running stack.
+- [x] API converted to native ESM with Vitest (ADR 0006).
 
 ## Phase 1: Authentication and users, API (Release 0.1)
 

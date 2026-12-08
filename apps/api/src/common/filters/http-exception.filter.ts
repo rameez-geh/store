@@ -7,7 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Response } from 'express';
-import { RequestWithId } from '../types/express-request';
+import { RequestWithId } from '../types/express-request.js';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {

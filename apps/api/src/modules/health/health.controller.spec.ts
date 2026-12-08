@@ -1,5 +1,6 @@
-import { HealthController } from './health.controller';
-import { PrismaService } from '../../database/prisma.service';
+import { describe, expect, it, vi } from 'vitest';
+import { HealthController } from './health.controller.js';
+import { PrismaService } from '../../database/prisma.service.js';
 
 describe('HealthController', () => {
   it('reports liveness without database access', () => {
@@ -9,7 +10,7 @@ describe('HealthController', () => {
 
   it('reports readiness when the database responds', async () => {
     const prisma = {
-      $queryRaw: jest.fn().mockResolvedValue([{ '?column?': 1 }]),
+      $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]),
     } as unknown as PrismaService;
     const controller = new HealthController(prisma);
 

@@ -1,4 +1,5 @@
-import { validateEnvironment } from './env.validation';
+import { describe, expect, it } from 'vitest';
+import { validateEnvironment } from './env.validation.js';
 
 const base = {
   DATABASE_URL: 'postgresql://store:store@localhost:5432/store',

@@ -95,7 +95,7 @@ docker compose -f docker-compose.test.yml down
 
 ## Notes
 
-- API tests run Jest with `--experimental-vm-modules`, because NestJS 12 and Prisma 7 ship ES modules and the API stays CommonJS.
+- The API is native ESM and its tests run with Vitest (ADR 0006).
 - Commit messages must follow Conventional Commits. A `commit-msg` hook enforces this.
 
 ## Troubleshooting

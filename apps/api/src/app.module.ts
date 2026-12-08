@@ -1,11 +1,11 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER } from '@nestjs/core';
-import { HttpExceptionFilter } from './common/filters/http-exception.filter';
-import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
-import { validateEnvironment } from './config/env.validation';
-import { PrismaModule } from './database/prisma.module';
-import { HealthModule } from './modules/health/health.module';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
+import { RequestIdMiddleware } from './common/middleware/request-id.middleware.js';
+import { validateEnvironment } from './config/env.validation.js';
+import { PrismaModule } from './database/prisma.module.js';
+import { HealthModule } from './modules/health/health.module.js';
 
 @Module({
   imports: [

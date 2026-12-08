@@ -1,11 +1,12 @@
 import { Response } from 'express';
-import { RequestWithId } from '../types/express-request';
-import { RequestIdMiddleware } from './request-id.middleware';
+import { describe, expect, it, vi } from 'vitest';
+import { RequestWithId } from '../types/express-request.js';
+import { RequestIdMiddleware } from './request-id.middleware.js';
 
 function run(incoming?: string) {
   const req = { header: () => incoming } as unknown as RequestWithId;
-  const res = { setHeader: jest.fn() } as unknown as Response;
-  const next = jest.fn();
+  const res = { setHeader: vi.fn() } as unknown as Response;
+  const next = vi.fn();
   new RequestIdMiddleware().use(req, res, next);
   return { req, res, next };
 }

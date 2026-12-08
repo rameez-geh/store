@@ -1,6 +1,7 @@
 {
   "name": "@store/api",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "nest start --watch",
     "start": "nest start",
@@ -8,29 +9,13 @@
     "pretest": "prisma generate",
     "pretypecheck": "prisma generate",
     "prebuild": "prisma generate",
-    "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning ../../node_modules/jest/bin/jest.js --runInBand",
+    "test": "vitest run",
     "lint": "eslint \"src/**/*.ts\"",
     "typecheck": "tsc --noEmit",
     "build": "nest build",
     "predev": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy"
-  },
-  "jest": {
-    "moduleFileExtensions": [
-      "js",
-      "json",
-      "ts"
-    ],
-    "rootDir": "src",
-    "testRegex": ".*\\.spec\\.ts$",
-    "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
-    },
-    "collectCoverageFrom": [
-      "**/*.(t|j)s"
-    ],
-    "coverageDirectory": "../coverage"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
@@ -52,12 +37,9 @@
     "@types/compression": "^1.8.1",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
-    "@types/jest": "^30.0.0",
     "@types/node": "24.19.4",
-    "jest": "^30.5.2",
     "prisma": "7.10.1",
-    "ts-jest": "^29.4.15",
-    "ts-node": "^10.9.2",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   }
 }
