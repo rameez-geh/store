@@ -7,3 +7,91 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// Constraints Prisma cannot express (one SUPERADMIN, normalized email, SUPERADMIN
+// protection, append-only audit) live as raw SQL in the first migration.
+
+enum Role {
+  SUPERADMIN
+  ADMIN
+  STOREKEEPER
+  MANAGER
+  TECHNICIAN
+}
+
+enum AuditAction {
+  LOGIN_SUCCEEDED
+  LOGIN_FAILED
+  ACCOUNT_LOCKED
+  LOGOUT
+  LOGOUT_ALL
+  REFRESH_TOKEN_REUSED
+  PASSWORD_CHANGED
+  USER_CREATED
+  USER_UPDATED
+  USER_DEACTIVATED
+  USER_REACTIVATED
+  PASSWORD_RESET
+  USER_UNLOCKED
+  SESSIONS_REVOKED
+  SUPERADMIN_CREATED
+  SUPERADMIN_PASSWORD_RESET
+}
+
+model User {
+  id                 String    @id @default(uuid()) @db.Uuid
+  email              String    @unique
+  name               String
+  passwordHash       String
+  role               Role
+  isActive           Boolean   @default(true)
+  mustChangePassword Boolean   @default(true)
+  failedLoginCount   Int       @default(0)
+  lockedUntil        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  sessions     Session[]
+  auditAsActor AuditLog[] @relation("AuditActor")
+  auditTarget  AuditLog[] @relation("AuditTarget")
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  refreshTokens RefreshToken[]
+
+  @@index([userId])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  sessionId String    @db.Uuid
+  tokenHash String    @unique
+  createdAt DateTime  @default(now())
+  usedAt    DateTime?
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+
+  @@index([sessionId])
+}
+
+model AuditLog {
+  id           String      @id @default(uuid()) @db.Uuid
+  createdAt    DateTime    @default(now())
+  action       AuditAction
+  actorId      String?     @db.Uuid
+  targetUserId String?     @db.Uuid
+  ip           String?
+  metadata     Json?
+
+  actor      User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  targetUser User? @relation("AuditTarget", fields: [targetUserId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+}
