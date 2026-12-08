@@ -22,18 +22,18 @@ Goal: a trustworthy base before any feature code.
 - [x] Verified `docker compose up --build` and the test Compose file locally. CI now smoke-tests the running stack.
 - [x] API converted to native ESM with Vitest (ADR 0006).
 
-## Phase 1: Authentication and users, API (Release 0.1)
+## Phase 1: Authentication and users, API (Release 0.1, done 2026-12-08)
 
 Rules: `docs/domain/02-business-rules.md`. Unblocked: all auth questions resolved on 2026-12-06.
 
-- Prisma schema and first migration: User, Session, RefreshToken, AuditLog. DB constraints: single SUPERADMIN, unique normalized email.
-- SUPERADMIN bootstrap from environment variables (outside production), plus a server-side password-reset command.
-- Argon2id hashing. Login, refresh rotation with reuse detection, logout, logout-all, `/auth/me`, change password.
-- Auth guard per ADR 0005. A role guard. A `mustChangePassword` gate.
-- User management with managing-role scope. Lockout, unlock, reset, revoke sessions.
-- Per-IP rate limiting on sign-in and refresh (`@nestjs/throttler`), in addition to per-account lockout.
-- Audit log writes (in the same transaction) and a list endpoint.
-- Unit tests plus integration tests against real PostgreSQL, covering every failure and reuse path.
+- [x] Prisma schema and first migration: User, Session, RefreshToken, AuditLog. DB constraints: single SUPERADMIN, unique normalized email, SUPERADMIN protection trigger, append-only audit.
+- [x] SUPERADMIN bootstrap and password reset through a server-side CLI (`src/cli/superadmin.ts`, see runbook).
+- [x] Argon2id hashing. Login, refresh rotation with reuse detection, logout, logout-all, `/auth/me`, change password.
+- [x] Auth guard per ADR 0005. A role guard. A `mustChangePassword` gate.
+- [x] User management with managing-role scope. Lockout, unlock, reset, revoke sessions.
+- [x] Per-IP rate limiting on sign-in and refresh (`@nestjs/throttler`), in addition to per-account lockout.
+- [x] Audit log writes (in the same transaction) and a list endpoint.
+- [x] Unit tests plus integration tests against real PostgreSQL, covering every failure and reuse path (85 tests).
 
 ## Phase 2: Web app shell (Release 0.2)
 
