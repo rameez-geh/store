@@ -61,5 +61,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build API image
-        run: docker build -f apps/api/Dockerfile --target runtime -t store-api:ci .
+      - name: Start stack (Postgres, migrations, API)
+        run: docker compose up --build -d
+      - name: Smoke test the running API
+        run: curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/api/health/ready
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v

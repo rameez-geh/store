@@ -38,11 +38,11 @@ COPY packages/shared/package.json packages/shared/package.json
 RUN npm ci --workspace=@store/api --include-workspace-root --omit=dev --ignore-scripts
 
 FROM node:24-alpine AS runtime
-WORKDIR /app
 ENV NODE_ENV=production
-COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/apps/api/dist ./dist
-COPY --chown=node:node apps/api/package.json ./package.json
+# Keep the workspace layout: npm may install some packages under apps/api/node_modules.
+COPY --from=prod-deps --chown=node:node /app /app
+COPY --from=build --chown=node:node /app/apps/api/dist /app/apps/api/dist
+WORKDIR /app/apps/api
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
