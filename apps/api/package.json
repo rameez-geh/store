@@ -10,12 +10,13 @@
     "pretypecheck": "prisma generate",
     "prebuild": "prisma generate",
     "test": "vitest run",
-    "lint": "eslint \"src/**/*.ts\"",
+    "lint": "eslint \"{src,test}/**/*.ts\"",
     "typecheck": "tsc --noEmit",
     "build": "nest build",
     "predev": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy"
+    "db:deploy": "prisma migrate deploy",
+    "superadmin": "node dist/cli/superadmin.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",

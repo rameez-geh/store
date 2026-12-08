@@ -5,12 +5,16 @@ export const envValidationSchema = Joi.object({
   PORT: Joi.number().port().default(3000),
   DATABASE_URL: Joi.string().required(),
   JWT_ACCESS_SECRET: Joi.string().required(),
+  // HMAC key for stored refresh-token hashes (refresh tokens are opaque, not JWTs).
   JWT_REFRESH_SECRET: Joi.string().required(),
-  JWT_ACCESS_EXPIRES_IN: Joi.string().required(),
-  JWT_REFRESH_EXPIRES_IN: Joi.string().required(),
+  JWT_ACCESS_EXPIRES_IN: Joi.string()
+    .pattern(/^\d+[smh]$/)
+    .required(),
   WEB_URL: Joi.string().uri().required(),
   LOG_LEVEL: Joi.string().valid('debug', 'info', 'warn', 'error').default('debug'),
   TRUST_PROXY_HOPS: Joi.number().integer().min(0).default(0),
+  // Per IP, per route, for sign-in and refresh. Offices behind one NAT share an IP.
+  AUTH_RATE_LIMIT_PER_MINUTE: Joi.number().integer().min(1).default(60),
 });
 
 // @nestjs/config ignores `validationSchema` when `validate` is set, so the

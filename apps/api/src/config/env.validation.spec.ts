@@ -6,7 +6,6 @@ const base = {
   JWT_ACCESS_SECRET: 'development',
   JWT_REFRESH_SECRET: 'development',
   JWT_ACCESS_EXPIRES_IN: '15m',
-  JWT_REFRESH_EXPIRES_IN: '30d',
   WEB_URL: 'http://localhost:5173',
 };
 

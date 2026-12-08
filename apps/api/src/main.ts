@@ -1,15 +1,16 @@
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import { NestExpressApplication } from '@nestjs/platform-express';
-import compression from 'compression';
-import cookieParser from 'cookie-parser';
-import helmet from 'helmet';
+import { ExpressAdapter, NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
+import { configureApp } from './app.setup.js';
 import { createLogger } from './config/logger.js';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
+  // Explicit adapter: @nestjs/core's own lookup fails when npm nests platform-express under apps/api.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, new ExpressAdapter(), {
+    bufferLogs: true,
+  });
   const config = app.get(ConfigService);
   app.useLogger(
     createLogger(
@@ -17,29 +18,11 @@ async function bootstrap(): Promise<void> {
       config.get<string>('NODE_ENV') === 'production',
     ),
   );
-  const logger = new Logger('Bootstrap');
-
-  app.set('trust proxy', config.getOrThrow<number>('TRUST_PROXY_HOPS'));
-  app.setGlobalPrefix('api');
-  app.enableShutdownHooks();
-  app.use(helmet());
-  app.use(compression());
-  app.use(cookieParser());
-  app.enableCors({
-    origin: config.getOrThrow<string>('WEB_URL'),
-    credentials: true,
-  });
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
-  );
+  configureApp(app);
 
   const port = config.getOrThrow<number>('PORT');
   await app.listen(port);
-  logger.log(`API listening on port ${port}`);
+  new Logger('Bootstrap').log(`API listening on port ${port}`);
 }
 
 void bootstrap();

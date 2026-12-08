@@ -25,11 +25,11 @@ services:
     environment:
       NODE_ENV: test
       DATABASE_URL: postgresql://store_test:store_test@postgres-test:5432/store_test?schema=public
+      TEST_DATABASE_URL: postgresql://store_test:store_test@postgres-test:5432/store_test?schema=public
       WEB_URL: http://localhost:5173
       JWT_ACCESS_SECRET: test-access-secret-change-only-for-tests
       JWT_REFRESH_SECRET: test-refresh-secret-change-only-for-tests
       JWT_ACCESS_EXPIRES_IN: 15m
-      JWT_REFRESH_EXPIRES_IN: 30d
     depends_on:
       postgres-test:
         condition: service_healthy
