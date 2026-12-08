@@ -17,8 +17,11 @@ Rules: `docs/domain/02-business-rules.md`.
 ## Passwords
 
 - A user with `mustChangePassword` gets 403 on every endpoint except change password, logout, and `/auth/me`.
-- Passwords shorter than 8 or longer than 16 characters are rejected (API DTO and web Zod schema).
-- An admin reset sets `mustChangePassword` and revokes the target's sessions.
+- Passwords shorter than 8 or longer than 64 characters are rejected (API DTO and web Zod schema).
+- An admin reset sets `mustChangePassword`, clears any lock, and revokes the target's sessions.
+- Changing your own password revokes your other sessions and keeps the current one.
+- A managing user can clear a lock early.
+- The last active ADMIN cannot be deactivated.
 
 ## User management
 
@@ -27,7 +30,7 @@ Rules: `docs/domain/02-business-rules.md`.
 - MANAGERs can list users but cannot mutate them.
 - STOREKEEPERs and TECHNICIANs get 403 on the user list.
 - Deactivation revokes all of the target's sessions.
-- The sign-in name can be changed and stays unique (case-insensitive).
+- A user's email can be changed by the managing user and stays unique. `Rameez@Example.com ` and `rameez@example.com` are the same account.
 - SUPERADMIN protections hold through both API and database paths (DB constraint allows one SUPERADMIN).
 
 ## Audit

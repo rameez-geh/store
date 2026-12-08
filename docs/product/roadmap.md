@@ -4,12 +4,12 @@ Owner: Muhammed Rameez. Lead engineer: syamx AI. Updated 2026-12-06.
 
 Each phase ends deployable, with green CI and updated docs. Phases are ordered by risk and dependency, not by date. One developer, so phases stay small.
 
-## Phase 0: Foundation hardening (done 2026-12-06, apart from the remote)
+## Phase 0: Foundation hardening (done 2026-12-06)
 
 Goal: a trustworthy base before any feature code.
 
 - [x] `git init` and first commit. LF line endings enforced (`.gitattributes`).
-- [ ] Push to a GitHub remote so CI runs (owner action).
+- [x] Pushed to GitHub (`rameez-geh/store`). First CI run green, including the Docker image build.
 - [x] `commit-msg` Husky hook, so commitlint runs locally and in CI on PRs.
 - [x] Runtime baseline pinned: Node.js 24, PostgreSQL 18, NestJS 12, Prisma 7.10.1 (exact).
 - [x] Fix env validation (the Joi schema was silently skipped).
@@ -23,9 +23,9 @@ Goal: a trustworthy base before any feature code.
 
 ## Phase 1: Authentication and users, API (Release 0.1)
 
-Rules: `docs/domain/02-business-rules.md`. Blocked by open questions 1 to 4.
+Rules: `docs/domain/02-business-rules.md`. Unblocked: all auth questions resolved on 2026-12-06.
 
-- Prisma schema and first migration: User, Session, RefreshToken, AuditLog. DB constraints: single SUPERADMIN, case-insensitive unique sign-in name.
+- Prisma schema and first migration: User, Session, RefreshToken, AuditLog. DB constraints: single SUPERADMIN, unique normalized email.
 - SUPERADMIN bootstrap from environment variables (outside production), plus a server-side password-reset command.
 - Argon2id hashing. Login, refresh rotation with reuse detection, logout, logout-all, `/auth/me`, change password.
 - Auth guard per ADR 0005. A role guard. A `mustChangePassword` gate.
@@ -37,7 +37,7 @@ Rules: `docs/domain/02-business-rules.md`. Blocked by open questions 1 to 4.
 ## Phase 2: Web app shell (Release 0.2)
 
 - Vite + React + Router + TanStack Query + RHF/Zod. Tailwind.
-- `packages/shared`: roles, Zod schemas (password 8 to 16), DTO types.
+- `packages/shared`: roles, Zod schemas (email, password 8 to 64), DTO types.
 - Login, forced change password, protected and role-aware routes, in-memory access token with silent refresh.
 - Users admin screens, audit log list.
 - One Playwright flow (see the test plan).
@@ -61,7 +61,7 @@ Ship auth to the company server before inventory, to prove the deploy path.
 
 - Append-only stock movement ledger (receive, issue, return, consume, adjust) with reason codes.
 - Batch and expiry on every consumable movement. DB constraint: balances never negative.
-- Expired batches cannot be issued (open question 9: hard block or override). FEFO suggestion.
+- Expired batches cannot be issued (open question 5: hard block or override). FEFO suggestion.
 - Current stock by store, item, and batch. Expiring-soon list.
 
 ## Phase 6: Serialized equipment, custody, calibration gate
@@ -73,7 +73,7 @@ Ship auth to the company server before inventory, to prove the deploy path.
 
 ## Phase 7: Radioactive sources (with the regulation team)
 
-Starts with a discovery session with the regulation team / RSO. Blocked by open questions 5 and 6.
+Starts with a discovery session with the regulation team / RSO. Blocked by open questions 1 and 2.
 
 - Source registry: isotope, serial, activity at reference date with computed current activity (decay), container/exposure device, leak-test due dates.
 - Custody with stricter rules: authorized and certified holders only, daily/site location log, return deadlines.

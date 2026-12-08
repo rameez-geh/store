@@ -1,6 +1,6 @@
 # Business Rules
 
-Rules marked **(proposed)** are engineering defaults awaiting owner confirmation; see `07-open-questions.md`.
+All authentication rules below were confirmed by the owner on 2026-12-06.
 
 ## Roles and user management
 
@@ -11,24 +11,31 @@ Rules marked **(proposed)** are engineering defaults awaiting owner confirmation
 - MANAGERs can view the user list (read-only).
 - STOREKEEPERs and TECHNICIANs cannot view the user list.
 - No user can deactivate or demote themselves.
-- The last active ADMIN cannot be deactivated. **(proposed: may be unnecessary because the SUPERADMIN can always create a new ADMIN)**
-- The sign-in name can be changed later by whoever manages that account. It stays unique (case-insensitive).
+- The last active ADMIN cannot be deactivated.
+- The regulation team has no dedicated role for now; the permission matrix (Phase 8) can add one.
+
+## Sign-in identity
+
+- Users sign in with their email address.
+- Emails are trimmed and lowercased before they are stored or compared, and they are unique.
+- The managing user can change a user's email later.
+- The email is only an identifier: the system sends no email and does not verify the address.
 
 ## Passwords
 
 - The managing user sets the initial password. The account is flagged `mustChangePassword`.
 - A user with `mustChangePassword` can only change their password and sign out until they set a new one.
-- Password length is 8 to 16 characters.
+- Password length is 8 to 64 characters.
 - No self-service "forgot password". Only the managing user can reset a password (SUPERADMIN resets ADMINs; ADMINs reset other roles). A reset sets `mustChangePassword` again.
 - The SUPERADMIN password is reset only through a server-side bootstrap command.
-- An admin password reset revokes all of the target's sessions. **(proposed)**
-- A user changing their own password revokes their other sessions and keeps the current one. **(proposed)**
+- An admin password reset revokes all of the target's sessions.
+- A user changing their own password revokes their other sessions and keeps the current one.
 
 ## Sign-in and lockout
 
 - Five consecutive failed sign-ins lock the account for 15 minutes. The lock is per account, not per IP.
 - A successful sign-in resets the failure counter.
-- A managing user can clear a lock early. A password reset also clears it. **(proposed)**
+- A managing user can clear a lock early. A password reset also clears it.
 - Credential failures return the same generic 401 whether the account is missing, wrong, inactive, or locked.
 
 ## Sessions and tokens

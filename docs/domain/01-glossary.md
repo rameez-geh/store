@@ -1,7 +1,7 @@
 # Glossary
 
 - **User:** An authenticated person with a role and account status.
-- **Sign-in name:** The unique, changeable identifier a user signs in with.
+- **Email (sign-in identity):** The unique, changeable address a user signs in with. Used only as an identifier; no email is sent.
 - **SUPERADMIN:** The single protected system owner. Manages ADMIN accounts only.
 - **Managing user:** The role allowed to manage an account: SUPERADMIN for ADMINs, ADMIN for all other roles.
 - **Session (refresh family):** The refresh tokens derived from one sign-in. Absolute 30-day lifetime.

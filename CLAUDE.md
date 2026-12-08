@@ -43,7 +43,8 @@ Current phase: see `docs/product/roadmap.md`. Release 0.1 covers authentication 
 ## Auth rules (summary; details in business rules)
 
 - One SUPERADMIN, created only by bootstrap. It manages ADMINs only. ADMINs manage every other role. MANAGERs can read the user list.
-- Admin-set initial password and forced change on first sign-in. Length 8 to 16. Admin reset only.
+- Users sign in with their email (trimmed, lowercased, unique; the system never sends email).
+- Admin-set initial password and forced change on first sign-in. Length 8 to 64. Admin reset only. A reset revokes all of the target's sessions; changing your own password revokes your other sessions.
 - Per-account lockout: 5 failures, 15 minutes.
 - Refresh session: absolute 30 days, rotation with reuse detection, sign out everywhere.
 - Access tokens are checked against session and user state on every request (ADR 0005), so deactivation and revocation are instant.

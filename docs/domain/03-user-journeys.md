@@ -2,7 +2,7 @@
 
 ## Authentication
 
-1. A user signs in with their sign-in name and password.
+1. A user signs in with their email and password.
 2. The API validates the account and credentials.
 3. The API issues an access token and rotating refresh cookie.
 4. If `mustChangePassword` is set, the web app sends the user to the change-password screen before anything else.
