@@ -35,13 +35,15 @@ Rules: `docs/domain/02-business-rules.md`. Unblocked: all auth questions resolve
 - [x] Audit log writes (in the same transaction) and a list endpoint.
 - [x] Unit tests plus integration tests against real PostgreSQL, covering every failure and reuse path (85 tests).
 
-## Phase 2: Web app shell (Release 0.2)
+## Phase 2: Web app shell (Release 0.2, done 2026-12-08)
 
-- Vite + React + Router + TanStack Query + RHF/Zod. Tailwind.
-- `packages/shared`: roles, Zod schemas (email, password 8 to 64), DTO types.
-- Login, forced change password, protected and role-aware routes, in-memory access token with silent refresh.
-- Users admin screens, audit log list.
-- One Playwright flow (see the test plan).
+- [x] Vite + React + Router + TanStack Query + RHF/Zod. Tailwind v4 and shadcn/ui (Base UI).
+- [x] Zod schemas (email, password 8 to 64) live in `apps/web/src/lib/schemas.ts`. `packages/shared` stays empty until a second app needs shared code.
+- [x] Sign in, forced password change, protected and role-aware routes, in-memory access token with silent refresh (one refresh at a time across tabs).
+- [x] Users admin screens and the Activity log (audit log).
+- [x] English and Arabic (RTL), light and dark mode, Riyadh time.
+- [x] nginx web container serving the app and proxying `/api` on one origin.
+- [x] One Playwright flow, run in CI against the Compose stack.
 
 ## Phase 3: On-prem pilot readiness (Release 0.3)
 

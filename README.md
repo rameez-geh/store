@@ -26,10 +26,15 @@ On Windows PowerShell, copy the environment file with `Copy-Item .env.example .e
 
 Local ports:
 
+- Web app: `http://localhost:8080` (nginx also forwards `/api` to the API)
 - API: `http://localhost:3000/api`
 - PostgreSQL: `localhost:5432`
 
-The web app arrives in Phase 2.
+A fresh database has no users. Create the SUPERADMIN first (see `docs/operations/runbook.md`):
+
+```bash
+docker compose exec api node dist/cli/superadmin.js create <email> "<full name>"
+```
 
 ## Environment variables
 
@@ -46,11 +51,20 @@ npm run build
 npm run format:check
 ```
 
-Run just the database in Docker and the API on the host:
+Run just the database in Docker, and the API and web app on the host (web on `http://localhost:5173`, which forwards `/api` to port 3000):
 
 ```bash
 docker compose up -d postgres
 npm run dev --workspace=@store/api
+npm run dev --workspace=@store/web
+```
+
+End-to-end test (needs a fresh Compose stack, because it creates the SUPERADMIN):
+
+```bash
+docker compose down -v
+docker compose up --build -d
+npm run e2e --workspace=@store/web
 ```
 
 Health endpoints:
@@ -96,6 +110,7 @@ docker compose -f docker-compose.test.yml down
 ## Notes
 
 - The API is native ESM and its tests run with Vitest (ADR 0006).
+- The web app (`apps/web`) is React with shadcn/ui. UI rules (colours, fonts, languages, wording) are in `CLAUDE.md` under "Web UI direction". All colours are CSS variables in `apps/web/src/index.css`.
 - Commit messages must follow Conventional Commits. A `commit-msg` hook enforces this.
 
 ## Troubleshooting

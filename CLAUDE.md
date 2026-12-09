@@ -50,6 +50,19 @@ Current phase: see `docs/product/roadmap.md`. Release 0.1 covers authentication 
 - Access tokens are checked against session and user state on every request (ADR 0005), so deactivation and revocation are instant.
 - All authenticated users can read the audit log until the permission matrix exists.
 
+## Web UI direction (owner, 2026-12-08)
+
+- Company: Gulf Engineering House (GEH). The app is "GEH Store". Logo is a placeholder until the owner supplies a web-ready file.
+- Plain corporate internal dashboard. Minimal, no decoration, nothing fancy. Users are not tech-savvy: every screen explains itself in plain words, buttons say exactly what they do, risky actions ask for confirmation, empty and error states say what to do next.
+- Desktop and laptop first.
+- Standard colours: neutral greys, one blue for primary actions, red only for destructive ones. All colours are CSS variables in `apps/web/src/index.css` so the palette can be swapped. Never hard-code colours in components.
+- Highly readable standard fonts, self-hosted (works without internet): Inter for Latin, Noto Sans Arabic for Arabic.
+- Light and dark mode.
+- English and Arabic (RTL) in the frontend only. The API, database, and audit data stay English; the web app translates enums, roles, and errors itself. Use logical CSS properties (`ms-`, `pe-`, `start-`) so RTL works.
+- Dates and times are shown in the Asia/Riyadh time zone.
+- Roles shown as: Super admin, Admin, Storekeeper, Manager, Technician. The audit log is called "Activity log" in the UI.
+- Built with shadcn/ui components and semantic tokens; follow the shadcn skill rules.
+
 ## Domain safety
 
 - Radioactive-source, custody, calibration, and stock-ledger records are append-only. Never hard-delete history.
@@ -122,4 +135,5 @@ npm run db:deploy --workspace=@store/api
 docker compose up --build
 docker compose down
 docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from api-test
+npm run e2e --workspace=@store/web   # fresh Compose stack only (docker compose down -v first)
 ```
