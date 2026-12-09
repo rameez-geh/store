@@ -5,7 +5,7 @@
 - Password hashing and verification
 - Token signing, hashing, and rotation
 - Refresh reuse detection
-- Role guards
+- Permission guards, the rank rule, and activity visibility
 - Account lockout
 - SUPERADMIN and final-admin protections
 

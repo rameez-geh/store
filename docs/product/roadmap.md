@@ -45,6 +45,14 @@ Rules: `docs/domain/02-business-rules.md`. Unblocked: all auth questions resolve
 - [x] nginx web container serving the app and proxying `/api` on one origin.
 - [x] One Playwright flow, run in CI against the Compose stack.
 
+## Release 0.2.1: Roles and permission matrix (done 2026-12-08)
+
+- [x] Roles as data with unique hierarchy numbers and an optional Arabic name. ADR 0007.
+- [x] Permission matrix edited by the SUPERADMIN only. Guards check permissions, not role names.
+- [x] SUPERADMIN hidden from every other role. Managing needs the permission and a higher hierarchy number.
+- [x] Activity log categories (security, users, system) and hierarchy-based visibility.
+- [x] Roles and Permissions screens. Existing users migrated in place.
+
 ## Phase 3: On-prem pilot readiness (Release 0.3)
 
 Ship auth to the company server before inventory, to prove the deploy path.
@@ -86,7 +94,7 @@ Starts with a discovery session with the regulation team / RSO. Blocked by open 
 ## Phase 8: Visibility and control
 
 - Dashboards: stock, custody, overdue returns, calibration and expiry due.
-- Permission matrix (configurable RBAC) that replaces fixed role checks, including audit-log visibility.
+- Permission matrix: done in Release 0.2.1 (see ADR 0007). Later phases add their permissions to the list in `permissions.ts`.
 - Notifications for calibration due, batch expiry, leak test due, and overdue returns.
 
 ## Later, only after validated need

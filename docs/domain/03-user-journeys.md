@@ -9,8 +9,8 @@
 
 ## User administration
 
-1. The SUPERADMIN creates an ADMIN with an initial password.
+1. The SUPERADMIN creates roles and sets what each can do, then creates an Admin with an initial password.
 2. The ADMIN signs in and must change the password.
-3. The ADMIN creates storekeepers, managers, and technicians with initial passwords.
+3. The Admin creates users in any role below the Admin's hierarchy number, with initial passwords.
 4. When someone forgets a password, their managing user resets it. They must change it at the next sign-in.
 5. When someone leaves, their managing user deactivates them. All sessions end immediately.

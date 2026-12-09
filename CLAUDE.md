@@ -42,13 +42,14 @@ Current phase: see `docs/product/roadmap.md`. Release 0.1 covers authentication 
 
 ## Auth rules (summary; details in business rules)
 
-- One SUPERADMIN, created only by bootstrap. It manages ADMINs only. ADMINs manage every other role. MANAGERs can read the user list.
+- One SUPERADMIN, created only by the server bootstrap command. It is invisible to every other role and alone edits roles and the permission matrix (ADR 0007).
+- Roles are database rows with a unique hierarchy number (lower is more powerful). Guards check permissions from the matrix, never role names. Managing a user needs the permission and a target with a higher hierarchy number. New features add their permissions to `apps/api/src/modules/auth/permissions.ts` and its defaults.
 - Users sign in with their email (trimmed, lowercased, unique; the system never sends email).
 - Admin-set initial password and forced change on first sign-in. Length 8 to 64. Admin reset only. A reset revokes all of the target's sessions; changing your own password revokes your other sessions.
 - Per-account lockout: 5 failures, 15 minutes.
 - Refresh session: absolute 30 days, rotation with reuse detection, sign out everywhere.
 - Access tokens are checked against session and user state on every request (ADR 0005), so deactivation and revocation are instant.
-- All authenticated users can read the audit log until the permission matrix exists.
+- Activity entries have a category (security, users, system), each with its own read permission. A viewer sees only entries done by their rank or lower, and never the SUPERADMIN's.
 
 ## Web UI direction (owner, 2026-12-08)
 
@@ -60,7 +61,7 @@ Current phase: see `docs/product/roadmap.md`. Release 0.1 covers authentication 
 - Light and dark mode.
 - English and Arabic (RTL) in the frontend only. The API, database, and audit data stay English; the web app translates enums, roles, and errors itself. Use logical CSS properties (`ms-`, `pe-`, `start-`) so RTL works.
 - Dates and times are shown in the Asia/Riyadh time zone.
-- Roles shown as: Super admin, Admin, Storekeeper, Manager, Technician. The audit log is called "Activity log" in the UI.
+- Roles come from the API. Built-in names: Super admin, Admin, Manager, Storekeeper, Technician; custom roles may have an optional Arabic name, shown in Arabic mode (English until set). The audit log is called "Activity log" in the UI. Show or hide screens and actions by permission (can(user, ...)), never by role name.
 - Built with shadcn/ui components and semantic tokens; follow the shadcn skill rules.
 
 ## Domain safety

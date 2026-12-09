@@ -25,15 +25,29 @@ Rules: `docs/domain/02-business-rules.md`.
 
 ## User management
 
-- The SUPERADMIN can manage ADMINs only. Attempts on other roles return 403.
-- ADMINs can manage STOREKEEPER, MANAGER, and TECHNICIAN only. Attempts on ADMIN or SUPERADMIN return 403.
-- MANAGERs can list users but cannot mutate them.
-- STOREKEEPERs and TECHNICIANs get 403 on the user list.
-- Deactivation revokes all of the target's sessions.
+- A user action needs its permission from the matrix and a target whose role has a higher hierarchy number than the actor's. Otherwise 403.
+- The SUPERADMIN is never listed for other roles, and direct access answers 404.
+- The assigned role must be active and have a higher hierarchy number than the actor's.
+- Default matrix: ADMIN has every user action. MANAGER can list users. STOREKEEPER and TECHNICIAN get 403 on the user list.
+- Deactivation revokes all of the target's sessions. A user whose role is deactivated cannot be reactivated.
+- The last active ADMIN cannot be deactivated.
 - A user's email can be changed by the managing user and stays unique. `Rameez@Example.com ` and `rameez@example.com` are the same account.
-- SUPERADMIN protections hold through both API and database paths (DB constraint allows one SUPERADMIN).
+- SUPERADMIN protections hold through both API and database paths (one SUPERADMIN, no demotion, deactivation, or deletion).
 
-## Audit
+## Roles and permissions
 
-- Authentication events and user mutations create audit records without secrets.
-- Every authenticated user can list audit records.
+- Only the SUPERADMIN can create and edit roles, change hierarchy numbers, deactivate roles, and edit the matrix. Everyone else gets 403.
+- Hierarchy numbers are unique and between 1 and 1000 for custom roles. Names are unique ignoring case. Duplicates return 409.
+- The optional Arabic name is empty until set. Clearing it restores the English fallback.
+- A role cannot be deactivated while an active user has it (409). Roles are never deleted.
+- The SUPERADMIN role cannot be edited, deactivated, or given a matrix.
+- Unknown permissions and `roles.manage` cannot be granted (400).
+- A matrix change applies on the user's next request, without signing in again.
+- Role, permission, and matrix changes are recorded in the activity log.
+
+## Activity log
+
+- Needs at least one activity read permission. Each category (security, users, system) has its own.
+- A viewer sees only entries done by their own hierarchy number or a higher (less powerful) one. An entry without an actor is judged by the user it concerns.
+- Entries involving the SUPERADMIN, and failed sign-ins with an unknown email, are visible to the SUPERADMIN only.
+- The list can be filtered by category. Authentication events and user mutations create records without secrets.
