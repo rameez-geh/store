@@ -14,10 +14,7 @@ export const email = z
   .trim()
   .pipe(z.email(msg('emailInvalid')).max(254, msg('emailInvalid')));
 const name = z.string().trim().min(1, msg('required')).max(100, msg('nameLength'));
-const role = z.enum(
-  ['SUPERADMIN', 'ADMIN', 'STOREKEEPER', 'MANAGER', 'TECHNICIAN'],
-  msg('required'),
-);
+const roleId = z.string().min(1, msg('required'));
 
 export const signInSchema = z.object({
   email,
@@ -35,6 +32,17 @@ export const changePasswordSchema = z
     path: ['repeatPassword'],
   });
 
-export const userSchema = z.object({ name, email, role });
+export const userSchema = z.object({ name, email, roleId });
 export const newUserSchema = userSchema.extend({ password });
+const roleName = z.string().trim().min(1, msg('required')).max(50, msg('roleNameLength'));
+export const roleSchema = z.object({
+  name: roleName,
+  nameAr: z.string().trim().max(50, msg('roleNameLength')),
+  rank: z
+    .number({ error: 'rankInvalid' })
+    .int(msg('rankInvalid'))
+    .min(1, msg('rankInvalid'))
+    .max(1000, msg('rankInvalid')),
+});
+
 export const resetPasswordSchema = z.object({ password });

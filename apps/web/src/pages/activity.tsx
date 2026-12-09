@@ -10,6 +10,14 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -20,9 +28,11 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { api } from '@/lib/api';
+import { can, useUser } from '@/lib/session';
 import { useI18n, type MessageKey } from '@/lib/i18n';
 
 const PAGE_SIZE = 50;
+const CATEGORIES = ['security', 'users', 'system'] as const;
 
 interface Person {
   id: string;
@@ -34,30 +44,73 @@ interface AuditEntry {
   id: string;
   createdAt: string;
   action: string;
+  metadata: { role?: string } | null;
   actor: Person | null;
   targetUser: Person | null;
 }
 
 export function ActivityPage() {
   const { t, formatDateTime } = useI18n();
+  const user = useUser();
   const [offset, setOffset] = useState(0);
+  const [category, setCategory] = useState('all');
   const log = useQuery({
-    queryKey: ['activity', offset],
+    queryKey: ['activity', offset, category],
     queryFn: () =>
       api<{ items: AuditEntry[]; total: number }>(
-        `/audit-logs?limit=${PAGE_SIZE}&offset=${offset}`,
+        `/audit-logs?limit=${PAGE_SIZE}&offset=${offset}${category === 'all' ? '' : `&category=${category}`}`,
       ),
     placeholderData: keepPreviousData,
   });
 
   const total = log.data?.total ?? 0;
+  const categories = CATEGORIES.filter((c) => can(user, `activity.read.${c}`));
+  // Role events have no user; they name the role instead.
+  const affected = (entry: AuditEntry) =>
+    entry.targetUser?.name ??
+    (entry.metadata?.role ? t('roleAffected', { name: entry.metadata.role }) : '—');
   // Entries without an actor were either a sign-in with an unknown email or the server CLI.
   const actorName = (entry: AuditEntry) =>
     entry.actor?.name ?? (entry.action === 'LOGIN_FAILED' ? t('notSignedIn') : t('serverCommand'));
 
   return (
     <>
-      <PageHeader title={t('activityTitle')} description={t('activityDescription')} />
+      <PageHeader
+        title={t('activityTitle')}
+        description={t('activityDescription')}
+        action={
+          categories.length > 1 && (
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">{t('filterActivity')}</span>
+              <Select
+                items={[
+                  { value: 'all', label: t('allActivity') },
+                  ...categories.map((c) => ({ value: c, label: t(`category_${c}`) })),
+                ]}
+                value={category}
+                onValueChange={(value) => {
+                  setCategory(value ?? 'all');
+                  setOffset(0);
+                }}
+              >
+                <SelectTrigger aria-label={t('filterActivity')} className="min-w-52">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="all">{t('allActivity')}</SelectItem>
+                    {categories.map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {t(`category_${c}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+          )
+        }
+      />
 
       {log.isError ? (
         <PageError error={log.error} onRetry={() => log.refetch()} />
@@ -99,7 +152,7 @@ export function ActivityPage() {
                         </TableCell>
                         <TableCell>{t(`action_${entry.action}` as MessageKey)}</TableCell>
                         <TableCell>{actorName(entry)}</TableCell>
-                        <TableCell>{entry.targetUser?.name ?? '—'}</TableCell>
+                        <TableCell>{affected(entry)}</TableCell>
                       </TableRow>
                     ))}
               </TableBody>

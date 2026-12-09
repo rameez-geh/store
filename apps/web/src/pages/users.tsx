@@ -4,18 +4,10 @@ import { EllipsisIcon, PlusIcon, SearchIcon, UserXIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
 import type { z } from 'zod';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormInput } from '@/components/form-input';
 import { PageError, PageHeader } from '@/components/page';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -63,41 +55,30 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { toast } from '@/components/ui/toast';
-import { api, ApiError, queryClient, type User } from '@/lib/api';
+import { api, queryClient, type Role, type User } from '@/lib/api';
+import { runAction as runUserAction, type Translate } from '@/lib/run-action';
 import { errorKey, useI18n, type MessageKey } from '@/lib/i18n';
 import { newUserSchema, resetPasswordSchema, userSchema } from '@/lib/schemas';
-import { canManage, managedRoles, useUser } from '@/lib/session';
+import { assignableRoles, can, outranks, useUser } from '@/lib/session';
 
 const USERS_KEY = ['users'];
+const ROLES_KEY = ['roles'];
 type NewUser = z.infer<typeof newUserSchema>;
 
 type Dialogs =
   { kind: 'add' } | { kind: 'edit' | 'reset' | 'deactivate' | 'signOut'; user: User } | null;
 
 // Runs a user action, then refreshes the list and confirms (or explains the failure) in a toast.
-async function runAction(
-  request: () => Promise<unknown>,
-  done: string,
-  t: (k: MessageKey) => string,
-) {
-  try {
-    await request();
-    toast.add({ title: done, type: 'success' });
-    await queryClient.invalidateQueries({ queryKey: USERS_KEY });
-    return true;
-  } catch (error) {
-    toast.add({ title: t(errorKey(error)), type: 'error' });
-    return false;
-  }
-}
+const runAction = (request: () => Promise<unknown>, done: string, t: Translate) =>
+  runUserAction(request, done, t, USERS_KEY);
 
 export function UsersPage() {
-  const { t } = useI18n();
+  const { t, roleLabel } = useI18n();
   const me = useUser();
   const [search, setSearch] = useState('');
   const [dialog, setDialog] = useState<Dialogs>(null);
   const users = useQuery({ queryKey: USERS_KEY, queryFn: () => api<User[]>('/users') });
-  const canAdd = managedRoles(me.role).length > 0;
+  const canAdd = can(me, 'users.create');
   const close = () => setDialog(null);
 
   const query = search.trim().toLowerCase();
@@ -171,12 +152,12 @@ export function UsersPage() {
                         )}
                       </TableCell>
                       <TableCell>{user.email}</TableCell>
-                      <TableCell>{t(`role_${user.role}`)}</TableCell>
+                      <TableCell>{roleLabel(user.role)}</TableCell>
                       <TableCell>
                         <UserStatus user={user} />
                       </TableCell>
                       <TableCell>
-                        {user.id !== me.id && canManage(me.role, user.role) && (
+                        {user.id !== me.id && outranks(me, user) && (
                           <UserActions user={user} onOpen={setDialog} />
                         )}
                       </TableCell>
@@ -256,7 +237,21 @@ function UserStatus({ user }: { user: User }) {
 
 function UserActions({ user, onOpen }: { user: User; onOpen: (dialog: Dialogs) => void }) {
   const { t } = useI18n();
+  const me = useUser();
   const locked = user.lockedUntil && new Date(user.lockedUntil) > new Date();
+  // Each action needs its own permission from the matrix; the API checks them again.
+  const allow = {
+    edit: can(me, 'users.update'),
+    reset: can(me, 'users.reset_password'),
+    unlock: can(me, 'users.reset_password') && locked,
+    signOut: can(me, 'users.revoke_sessions') && user.isActive,
+    deactivate: can(me, 'users.deactivate'),
+  };
+  if (!Object.values(allow).some(Boolean)) return null;
+
+  const post = (path: string, done: string, method = 'POST') =>
+    runAction(() => api(`/users/${user.id}${path}`, { method }), done, t);
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -268,103 +263,56 @@ function UserActions({ user, onOpen }: { user: User; onOpen: (dialog: Dialogs) =
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
         <DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => onOpen({ kind: 'edit', user })}>
-            {t('editDetails')}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onOpen({ kind: 'reset', user })}>
-            {t('resetPassword')}
-          </DropdownMenuItem>
-          {locked && (
+          {allow.edit && (
+            <DropdownMenuItem onClick={() => onOpen({ kind: 'edit', user })}>
+              {t('editDetails')}
+            </DropdownMenuItem>
+          )}
+          {allow.reset && (
+            <DropdownMenuItem onClick={() => onOpen({ kind: 'reset', user })}>
+              {t('resetPassword')}
+            </DropdownMenuItem>
+          )}
+          {allow.unlock && (
             <DropdownMenuItem
-              onClick={() =>
-                runAction(
-                  () => api(`/users/${user.id}/unlock`, { method: 'POST' }),
-                  t('userUnlocked', { name: user.name }),
-                  t,
-                )
-              }
+              onClick={() => post('/unlock', t('userUnlocked', { name: user.name }))}
             >
               {t('unlockAccount')}
             </DropdownMenuItem>
           )}
-          {user.isActive && (
+          {allow.signOut && (
             <DropdownMenuItem onClick={() => onOpen({ kind: 'signOut', user })}>
               {t('signOutUser')}
             </DropdownMenuItem>
           )}
         </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          {user.isActive ? (
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={() => onOpen({ kind: 'deactivate', user })}
-            >
-              {t('deactivate')}
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem
-              onClick={() =>
-                runAction(
-                  () => api(`/users/${user.id}/reactivate`, { method: 'PATCH' }),
-                  t('userReactivated', { name: user.name }),
-                  t,
-                )
-              }
-            >
-              {t('reactivate')}
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuGroup>
+        {allow.deactivate && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              {user.isActive ? (
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => onOpen({ kind: 'deactivate', user })}
+                >
+                  {t('deactivate')}
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem
+                  onClick={() =>
+                    post('/reactivate', t('userReactivated', { name: user.name }), 'PATCH')
+                  }
+                >
+                  {t('reactivate')}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuGroup>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
-
-function ConfirmDialog({
-  title,
-  text,
-  confirm,
-  destructive = false,
-  onConfirm,
-  onClose,
-}: {
-  title: string;
-  text: string;
-  confirm: string;
-  destructive?: boolean;
-  onConfirm: () => Promise<boolean>;
-  onClose: () => void;
-}) {
-  const { t } = useI18n();
-  const [busy, setBusy] = useState(false);
-  return (
-    <AlertDialog open onOpenChange={(open) => !open && onClose()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{text}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
-          <Button
-            variant={destructive ? 'destructive' : 'default'}
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              if (await onConfirm()) onClose();
-              setBusy(false);
-            }}
-          >
-            {busy && <Spinner data-icon="inline-start" />}
-            {confirm}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}
-
 // Shown inside a dialog: unexpected failures stay next to the form the user is filling in.
 function FormFailure({ failure }: { failure: MessageKey | null }) {
   const { t } = useI18n();
@@ -378,10 +326,12 @@ function FormFailure({ failure }: { failure: MessageKey | null }) {
 }
 
 function UserFormDialog({ user, onClose }: { user?: User; onClose: () => void }) {
-  const { t } = useI18n();
+  const { t, roleLabel } = useI18n();
   const me = useUser();
-  const roleId = useId();
-  const roles = managedRoles(me.role);
+  const roleFieldId = useId();
+  const allRoles = useQuery({ queryKey: ROLES_KEY, queryFn: () => api<Role[]>('/roles') });
+  // Only roles below the person's own rank can be handed out (the API checks this too).
+  const roles = assignableRoles(me, allRoles.data ?? []);
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const {
     register,
@@ -393,17 +343,17 @@ function UserFormDialog({ user, onClose }: { user?: User; onClose: () => void })
     // Editing never sends a password, so the edit schema simply has no password field.
     resolver: zodResolver(user ? userSchema : newUserSchema) as unknown as Resolver<NewUser>,
     defaultValues: user
-      ? { name: user.name, email: user.email, role: user.role }
-      : { name: '', email: '', role: roles.length === 1 ? roles[0] : undefined, password: '' },
+      ? { name: user.name, email: user.email, roleId: user.role.id }
+      : { name: '', email: '', roleId: '', password: '' },
   });
 
-  const onSubmit = handleSubmit(async ({ name, email, role, password }) => {
+  const onSubmit = handleSubmit(async ({ name, email, roleId, password }) => {
     setFailure(null);
     try {
       if (user) {
-        await api(`/users/${user.id}`, { method: 'PATCH', body: { name, email, role } });
+        await api(`/users/${user.id}`, { method: 'PATCH', body: { name, email, roleId } });
       } else {
-        await api('/users', { method: 'POST', body: { name, email, role, password } });
+        await api('/users', { method: 'POST', body: { name, email, roleId, password } });
       }
       toast.add({
         title: user ? t('changesSaved') : t('userAdded', { name }),
@@ -412,7 +362,7 @@ function UserFormDialog({ user, onClose }: { user?: User; onClose: () => void })
       await queryClient.invalidateQueries({ queryKey: USERS_KEY });
       onClose();
     } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
+      if (errorKey(error) === 'errorEmailInUse') {
         setError('email', { message: 'errorEmailInUse' });
       } else {
         setFailure(errorKey(error));
@@ -448,18 +398,18 @@ function UserFormDialog({ user, onClose }: { user?: User; onClose: () => void })
               {...register('email')}
             />
             <Controller
-              name="role"
+              name="roleId"
               control={control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.error ? true : undefined}>
-                  <FieldLabel htmlFor={roleId}>{t('role')}</FieldLabel>
+                  <FieldLabel htmlFor={roleFieldId}>{t('role')}</FieldLabel>
                   <Select
-                    items={roles.map((role) => ({ value: role, label: t(`role_${role}`) }))}
+                    items={roles.map((role) => ({ value: role.id, label: roleLabel(role) }))}
                     value={field.value ?? null}
                     onValueChange={field.onChange}
                   >
                     <SelectTrigger
-                      id={roleId}
+                      id={roleFieldId}
                       className="w-full"
                       aria-invalid={fieldState.error ? true : undefined}
                     >
@@ -468,8 +418,8 @@ function UserFormDialog({ user, onClose }: { user?: User; onClose: () => void })
                     <SelectContent>
                       <SelectGroup>
                         {roles.map((role) => (
-                          <SelectItem key={role} value={role}>
-                            {t(`role_${role}`)}
+                          <SelectItem key={role.id} value={role.id}>
+                            {roleLabel(role)}
                           </SelectItem>
                         ))}
                       </SelectGroup>

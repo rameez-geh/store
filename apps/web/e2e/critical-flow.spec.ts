@@ -29,6 +29,8 @@ test('first sign-in, forced password change, adding an admin who then signs in',
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Full name').fill('E2E Admin');
   await dialog.getByLabel('Email').fill('e2e-admin@geh.test');
+  await dialog.getByRole('combobox', { name: 'Role' }).click();
+  await page.getByRole('option', { name: 'Admin', exact: true }).click();
   await dialog.getByLabel('Temporary password').fill('E2e-admin-temp-1');
   await dialog.getByRole('button', { name: 'Add user' }).click();
   await expect(page.getByRole('row', { name: /E2E Admin/ })).toContainText('Temporary password');
@@ -45,4 +47,11 @@ test('first sign-in, forced password change, adding an admin who then signs in',
   await expect(page.getByRole('row', { name: /E2E Admin/ })).not.toContainText(
     'Temporary password',
   );
+
+  // The Super admin is invisible to an admin, and so are the role and permission screens.
+  await expect(page.getByRole('cell', { name: 'E2E Super Admin' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Roles' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Permissions' })).toHaveCount(0);
+  await page.goto('/permissions');
+  await expect(page.getByRole('heading', { name: /^Welcome/ })).toBeVisible();
 });

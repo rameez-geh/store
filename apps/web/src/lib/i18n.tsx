@@ -64,12 +64,6 @@ const en = {
   signOutEverywhereText:
     'You will be signed out here and on every other computer or phone where you are signed in.',
 
-  role_SUPERADMIN: 'Super admin',
-  role_ADMIN: 'Admin',
-  role_STOREKEEPER: 'Storekeeper',
-  role_MANAGER: 'Manager',
-  role_TECHNICIAN: 'Technician',
-
   welcome: 'Welcome, {name}',
   homeIntro: 'GEH Store is where Gulf Engineering House tracks its inventory and equipment.',
   yourAccount: 'Your account',
@@ -127,11 +121,12 @@ const en = {
   userSignedOut: '{name} was signed out of all devices.',
 
   activityTitle: 'Activity log',
-  activityDescription: 'Sign-ins and changes to user accounts, newest first.',
+  activityDescription:
+    'Sign-ins and changes, newest first. You see activity by people at your level or below.',
   dateTime: 'Date and time (Riyadh)',
   whatHappened: 'What happened',
   doneBy: 'Done by',
-  userAffected: 'User affected',
+  userAffected: 'Affects',
   notSignedIn: 'Not signed in',
   serverCommand: 'Server command',
   noActivity: 'No activity yet',
@@ -156,6 +151,72 @@ const en = {
   action_SESSIONS_REVOKED: 'Signed user out of all devices',
   action_SUPERADMIN_CREATED: 'Super admin created',
   action_SUPERADMIN_PASSWORD_RESET: 'Super admin password reset',
+  action_ROLE_CREATED: 'Added role',
+  action_ROLE_UPDATED: 'Edited role',
+  action_ROLE_DEACTIVATED: 'Deactivated role',
+  action_ROLE_REACTIVATED: 'Reactivated role',
+  action_PERMISSIONS_CHANGED: 'Changed role permissions',
+  roleAffected: 'Role: {name}',
+  rolesCardText: 'Add roles and set their hierarchy numbers.',
+  permissionsCardText: 'Choose what each role is allowed to do.',
+  allActivity: 'All activity',
+  category_security: 'Sign-ins and security',
+  category_users: 'User and role changes',
+  category_system: 'System',
+  filterActivity: 'Show',
+
+  errorRoleExists: 'Another role already has this name or hierarchy number.',
+  errorRoleInUse: 'This role still has active users. Move or deactivate them first.',
+  errorRoleInactive: 'The role of this user is deactivated. Reactivate the role first.',
+  errorUnknownRole: 'This role is not available. Refresh the page.',
+  roleNameLength: 'Enter a name of up to 50 characters.',
+  rankInvalid: 'Enter a whole number from 1 to 1000.',
+
+  navRoles: 'Roles',
+  navPermissions: 'Permissions',
+  rolesTitle: 'Roles',
+  rolesDescription:
+    'A role decides what a person can do. A lower hierarchy number means more power: people can only manage people whose role has a higher number than their own.',
+  addRole: 'Add role',
+  roleName: 'Role name',
+  roleNameAr: 'Arabic name (optional)',
+  roleNameArHint:
+    'Shown instead of the English name when the screen is in Arabic. Leave empty to show the English name.',
+  rank: 'Hierarchy number',
+  rankHint: 'Lower means more power: 10 is above 20. Leave gaps so roles can be added in between.',
+  activeUsers: 'Active users',
+  editRole: 'Edit {name}',
+  roleAdded: '{name} was added. Choose what it can do on the Permissions page.',
+  roleDeactivated: '{name} was deactivated.',
+  roleReactivated: '{name} can be given to people again.',
+  deactivateRoleTitle: 'Deactivate {name}?',
+  deactivateRoleText:
+    'Nobody can be given this role until it is reactivated. Roles are never deleted.',
+  roleFixed: 'Fixed',
+
+  permissionsTitle: 'Permissions',
+  permissionsDescription:
+    'Choose what each role can do. A change applies the next time a person opens or refreshes a page. The Super admin can always do everything.',
+  whatPeopleCanDo: 'What people can do',
+  permissionsSaved: 'Permissions saved.',
+  unsavedChanges: 'You have unsaved changes.',
+  discardChanges: 'Discard changes',
+  onlySuperAdmin: 'Only the Super admin',
+  canDoFor: '{permission} for {role}',
+  group_users: 'Users',
+  group_roles: 'Roles',
+  group_activity: 'Activity log',
+  'perm_users.read': 'See the list of users',
+  'perm_users.create': 'Add users',
+  'perm_users.update': 'Edit user details and change roles',
+  'perm_users.deactivate': 'Deactivate and reactivate users',
+  'perm_users.reset_password': 'Reset passwords and unlock accounts',
+  'perm_users.revoke_sessions': 'Sign users out of all devices',
+  'perm_roles.read': 'See the list of roles (needed to choose a role for a user)',
+  'perm_roles.manage': 'Add and edit roles and permissions',
+  'perm_activity.read.security': 'See sign-in and security activity',
+  'perm_activity.read.users': 'See changes to users and roles',
+  'perm_activity.read.system': 'See system activity (backups, scheduled jobs)',
 };
 
 export type MessageKey = keyof typeof en;
@@ -220,12 +281,6 @@ const ar: Record<MessageKey, string> = {
   signOutEverywhere: 'تسجيل الخروج من جميع الأجهزة',
   signOutEverywhereTitle: 'تسجيل الخروج من جميع الأجهزة؟',
   signOutEverywhereText: 'سيتم تسجيل خروجك هنا ومن كل جهاز كمبيوتر أو هاتف آخر سجلت الدخول منه.',
-
-  role_SUPERADMIN: 'المسؤول الأعلى',
-  role_ADMIN: 'مسؤول',
-  role_STOREKEEPER: 'أمين المستودع',
-  role_MANAGER: 'مدير',
-  role_TECHNICIAN: 'فني',
 
   welcome: 'مرحبًا، {name}',
   homeIntro: 'GEH Store هو نظام Gulf Engineering House لتتبع المخزون والمعدات.',
@@ -312,6 +367,71 @@ const ar: Record<MessageKey, string> = {
   action_SESSIONS_REVOKED: 'تسجيل خروج مستخدم من جميع الأجهزة',
   action_SUPERADMIN_CREATED: 'إنشاء المسؤول الأعلى',
   action_SUPERADMIN_PASSWORD_RESET: 'إعادة تعيين كلمة مرور المسؤول الأعلى',
+  action_ROLE_CREATED: 'إضافة دور',
+  action_ROLE_UPDATED: 'تعديل دور',
+  action_ROLE_DEACTIVATED: 'إلغاء تفعيل دور',
+  action_ROLE_REACTIVATED: 'إعادة تفعيل دور',
+  action_PERMISSIONS_CHANGED: 'تغيير صلاحيات دور',
+  roleAffected: 'الدور: {name}',
+  rolesCardText: 'أضف أدوارًا وحدد أرقامها الهرمية.',
+  permissionsCardText: 'اختر ما يُسمح لكل دور بفعله.',
+  allActivity: 'كل النشاط',
+  category_security: 'تسجيل الدخول والأمان',
+  category_users: 'تغييرات المستخدمين والأدوار',
+  category_system: 'النظام',
+  filterActivity: 'عرض',
+
+  errorRoleExists: 'يوجد دور آخر بنفس الاسم أو الرقم الهرمي.',
+  errorRoleInUse: 'لا يزال لهذا الدور مستخدمون نشطون. انقلهم أو ألغِ تفعيلهم أولًا.',
+  errorRoleInactive: 'دور هذا المستخدم غير مفعّل. أعد تفعيل الدور أولًا.',
+  errorUnknownRole: 'هذا الدور غير متاح. حدّث الصفحة.',
+  roleNameLength: 'أدخل اسمًا لا يزيد عن 50 حرفًا.',
+  rankInvalid: 'أدخل عددًا صحيحًا من 1 إلى 1000.',
+
+  navRoles: 'الأدوار',
+  navPermissions: 'الصلاحيات',
+  rolesTitle: 'الأدوار',
+  rolesDescription:
+    'يحدد الدور ما يمكن للشخص فعله. الرقم الهرمي الأقل يعني صلاحية أكبر: يمكن للأشخاص إدارة من يكون رقم دوره أعلى من رقم دورهم فقط.',
+  addRole: 'إضافة دور',
+  roleName: 'اسم الدور',
+  roleNameAr: 'الاسم بالعربية (اختياري)',
+  roleNameArHint:
+    'يظهر بدلًا من الاسم الإنجليزي عندما تكون الشاشة بالعربية. اتركه فارغًا لإظهار الاسم الإنجليزي.',
+  rank: 'الرقم الهرمي',
+  rankHint: 'الأقل يعني صلاحية أكبر: 10 أعلى من 20. اترك فجوات لإضافة أدوار بينها لاحقًا.',
+  activeUsers: 'المستخدمون النشطون',
+  editRole: 'تعديل {name}',
+  roleAdded: 'تمت إضافة {name}. حدد ما يمكنه فعله من صفحة الصلاحيات.',
+  roleDeactivated: 'تم إلغاء تفعيل {name}.',
+  roleReactivated: 'يمكن إعطاء {name} للأشخاص مرة أخرى.',
+  deactivateRoleTitle: 'إلغاء تفعيل {name}؟',
+  deactivateRoleText: 'لا يمكن إعطاء هذا الدور لأحد حتى تتم إعادة تفعيله. لا تُحذف الأدوار أبدًا.',
+  roleFixed: 'ثابت',
+
+  permissionsTitle: 'الصلاحيات',
+  permissionsDescription:
+    'اختر ما يمكن لكل دور فعله. يسري التغيير عند فتح الشخص للصفحة أو تحديثها. المسؤول الأعلى يستطيع فعل كل شيء دائمًا.',
+  whatPeopleCanDo: 'ما يمكن للأشخاص فعله',
+  permissionsSaved: 'تم حفظ الصلاحيات.',
+  unsavedChanges: 'لديك تغييرات غير محفوظة.',
+  discardChanges: 'تجاهل التغييرات',
+  onlySuperAdmin: 'المسؤول الأعلى فقط',
+  canDoFor: '{permission} للدور {role}',
+  group_users: 'المستخدمون',
+  group_roles: 'الأدوار',
+  group_activity: 'سجل النشاط',
+  'perm_users.read': 'عرض قائمة المستخدمين',
+  'perm_users.create': 'إضافة مستخدمين',
+  'perm_users.update': 'تعديل بيانات المستخدمين وتغيير أدوارهم',
+  'perm_users.deactivate': 'إلغاء تفعيل المستخدمين وإعادة تفعيلهم',
+  'perm_users.reset_password': 'إعادة تعيين كلمات المرور وفتح الحسابات المقفلة',
+  'perm_users.revoke_sessions': 'تسجيل خروج المستخدمين من جميع الأجهزة',
+  'perm_roles.read': 'عرض قائمة الأدوار (مطلوب لاختيار دور المستخدم)',
+  'perm_roles.manage': 'إضافة الأدوار وتعديلها وتعديل الصلاحيات',
+  'perm_activity.read.security': 'عرض نشاط تسجيل الدخول والأمان',
+  'perm_activity.read.users': 'عرض التغييرات على المستخدمين والأدوار',
+  'perm_activity.read.system': 'عرض نشاط النظام (النسخ الاحتياطي والمهام المجدولة)',
 };
 
 export type Language = 'en' | 'ar';
@@ -337,6 +457,10 @@ const API_MESSAGES: Record<string, MessageKey> = {
   'The last active ADMIN cannot be deactivated': 'errorLastAdmin',
   'Current password is incorrect': 'errorWrongCurrentPassword',
   'New password must differ from the current one': 'errorSamePassword',
+  'Role name or rank already in use': 'errorRoleExists',
+  'Role still has active users': 'errorRoleInUse',
+  'The role of this user is deactivated': 'errorRoleInactive',
+  'Unknown role': 'errorUnknownRole',
 };
 
 export function translate(
@@ -365,6 +489,10 @@ interface I18n {
   setLanguage: (language: Language) => void;
   t: (key: MessageKey, values?: Record<string, string | number>) => string;
   formatDateTime: (iso: string) => string;
+  // The name of a role in the current language (Arabic falls back to English until it is set).
+  roleLabel: (role: { name: string; nameAr: string | null }) => string;
+  // Text for a key that comes from the API (permissions, groups), or the key itself if unknown.
+  label: (key: string) => string;
 }
 
 const I18nContext = React.createContext<I18n | null>(null);
@@ -390,6 +518,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       },
       t: (key, values) => translate(language, key, values),
       formatDateTime: (iso) => DATE_FORMATS[language].format(new Date(iso)),
+      roleLabel: (role) => (language === 'ar' && role.nameAr) || role.name,
+      label: (key) => (key in MESSAGES[language] ? translate(language, key as MessageKey) : key),
     }),
     [language],
   );

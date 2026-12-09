@@ -6,6 +6,7 @@ import {
   SESSION_KEY,
   setSession,
   type Role,
+  type SessionUser,
   type User,
 } from './api';
 
@@ -15,15 +16,15 @@ export function useSession() {
 }
 
 // Only inside routes guarded by RequireAuth, where the user is known.
-export function useUser(): User {
+export function useUser(): SessionUser {
   return useSession().data!;
 }
 
 export async function signIn(email: string, password: string): Promise<void> {
-  const { accessToken, user } = await api<{ accessToken: string; user: User }>('/auth/login', {
-    method: 'POST',
-    body: { email, password },
-  });
+  const { accessToken, user } = await api<{ accessToken: string; user: SessionUser }>(
+    '/auth/login',
+    { method: 'POST', body: { email, password } },
+  );
   setSession(accessToken, user);
 }
 
@@ -35,19 +36,22 @@ export async function signOut(everywhere = false): Promise<void> {
 }
 
 export async function reloadUser(): Promise<void> {
-  queryClient.setQueryData(SESSION_KEY, await api<User>('/auth/me'));
+  queryClient.setQueryData(SESSION_KEY, await api<SessionUser>('/auth/me'));
 }
 
-// Mirrors the API's rules to decide what to show. The API still enforces them.
-const MANAGES: Record<Role, readonly Role[]> = {
-  SUPERADMIN: ['ADMIN'],
-  ADMIN: ['STOREKEEPER', 'MANAGER', 'TECHNICIAN'],
-  STOREKEEPER: [],
-  MANAGER: [],
-  TECHNICIAN: [],
-};
+// Decides what to show. The API checks the same permissions again on every request.
+export const can = (user: SessionUser, ...permissions: string[]): boolean =>
+  permissions.some((p) => user.permissions.includes(p));
 
-export const managedRoles = (role: Role): readonly Role[] => MANAGES[role];
-export const canManage = (actor: Role, target: Role) => MANAGES[actor].includes(target);
-export const canListUsers = (role: Role) =>
-  role === 'SUPERADMIN' || role === 'ADMIN' || role === 'MANAGER';
+export const ACTIVITY_PERMISSIONS = [
+  'activity.read.security',
+  'activity.read.users',
+  'activity.read.system',
+] as const;
+
+// A lower rank is more powerful. You may act only on strictly less powerful roles.
+export const outranks = (me: SessionUser, target: User | Role): boolean =>
+  ('role' in target ? target.role.rank : target.rank) > me.role.rank;
+
+export const assignableRoles = (me: SessionUser, roles: Role[]): Role[] =>
+  roles.filter((r) => r.isActive && outranks(me, r));

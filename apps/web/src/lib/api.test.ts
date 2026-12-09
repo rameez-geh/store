@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, queryClient, SESSION_KEY, setSession, type User } from './api';
+import { api, queryClient, SESSION_KEY, setSession, type SessionUser } from './api';
 
-const user = { id: 'u1', name: 'Rameez' } as User;
+const user = { id: 'u1', name: 'Rameez' } as SessionUser;
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
 describe('api', () => {

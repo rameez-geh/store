@@ -1,5 +1,7 @@
 import {
   ChevronsUpDownIcon,
+  ListChecksIcon,
+  ShieldIcon,
   HistoryIcon,
   HouseIcon,
   KeyRoundIcon,
@@ -47,7 +49,7 @@ import {
   SidebarProvider,
 } from '@/components/ui/sidebar';
 import { useI18n, type Language, type MessageKey } from '@/lib/i18n';
-import { canListUsers, signOut, useUser } from '@/lib/session';
+import { ACTIVITY_PERMISSIONS, can, signOut, useUser } from '@/lib/session';
 
 const initials = (name: string) =>
   name
@@ -63,8 +65,20 @@ export function AppShell() {
 
   const nav: { to: string; label: MessageKey; icon: typeof HouseIcon; show: boolean }[] = [
     { to: '/', label: 'navHome', icon: HouseIcon, show: true },
-    { to: '/users', label: 'navUsers', icon: UsersIcon, show: canListUsers(user.role) },
-    { to: '/activity', label: 'navActivity', icon: HistoryIcon, show: true },
+    { to: '/users', label: 'navUsers', icon: UsersIcon, show: can(user, 'users.read') },
+    { to: '/roles', label: 'navRoles', icon: ShieldIcon, show: can(user, 'roles.manage') },
+    {
+      to: '/permissions',
+      label: 'navPermissions',
+      icon: ListChecksIcon,
+      show: can(user, 'roles.manage'),
+    },
+    {
+      to: '/activity',
+      label: 'navActivity',
+      icon: HistoryIcon,
+      show: can(user, ...ACTIVITY_PERMISSIONS),
+    },
   ];
 
   return (
@@ -110,7 +124,7 @@ export function AppShell() {
 }
 
 function AccountMenu() {
-  const { t, language, setLanguage } = useI18n();
+  const { t, language, setLanguage, roleLabel } = useI18n();
   const { theme, setTheme } = useTheme();
   const user = useUser();
   const navigate = useNavigate();
@@ -131,9 +145,7 @@ function AccountMenu() {
             </Avatar>
             <div className="flex min-w-0 flex-1 flex-col text-start">
               <span className="truncate font-medium">{user.name}</span>
-              <span className="truncate text-xs text-muted-foreground">
-                {t(`role_${user.role}`)}
-              </span>
+              <span className="truncate text-xs text-muted-foreground">{roleLabel(user.role)}</span>
             </div>
             <ChevronsUpDownIcon />
           </DropdownMenuTrigger>

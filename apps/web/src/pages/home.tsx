@@ -1,4 +1,11 @@
-import { HistoryIcon, InfoIcon, KeyRoundIcon, UsersIcon } from 'lucide-react';
+import {
+  HistoryIcon,
+  InfoIcon,
+  KeyRoundIcon,
+  ListChecksIcon,
+  ShieldIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { Link } from 'react-router';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -11,33 +18,56 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { useI18n, type MessageKey } from '@/lib/i18n';
-import { canListUsers, managedRoles, useUser } from '@/lib/session';
+import { ACTIVITY_PERMISSIONS, can, useUser } from '@/lib/session';
 
 export function HomePage() {
-  const { t } = useI18n();
+  const { t, roleLabel } = useI18n();
   const user = useUser();
-  const manages = managedRoles(user.role).length > 0;
 
-  const links: { to: string; title: MessageKey; text: MessageKey; icon: typeof UsersIcon }[] = [
-    ...(canListUsers(user.role)
-      ? [
-          {
-            to: '/users',
-            title: 'navUsers' as const,
-            text: manages ? ('manageUsersText' as const) : ('viewUsersText' as const),
-            icon: UsersIcon,
-          },
-        ]
-      : []),
-    { to: '/activity', title: 'navActivity', text: 'activityText', icon: HistoryIcon },
+  const all: {
+    to: string;
+    title: MessageKey;
+    text: MessageKey;
+    icon: typeof UsersIcon;
+    show: boolean;
+  }[] = [
+    {
+      to: '/users',
+      title: 'navUsers',
+      text: can(user, 'users.create') ? 'manageUsersText' : 'viewUsersText',
+      icon: UsersIcon,
+      show: can(user, 'users.read'),
+    },
+    {
+      to: '/roles',
+      title: 'navRoles',
+      text: 'rolesCardText',
+      icon: ShieldIcon,
+      show: can(user, 'roles.manage'),
+    },
+    {
+      to: '/permissions',
+      title: 'navPermissions',
+      text: 'permissionsCardText',
+      icon: ListChecksIcon,
+      show: can(user, 'roles.manage'),
+    },
+    {
+      to: '/activity',
+      title: 'navActivity',
+      text: 'activityText',
+      icon: HistoryIcon,
+      show: can(user, ...ACTIVITY_PERMISSIONS),
+    },
     {
       to: '/change-password',
       title: 'changePassword',
       text: 'changePasswordText',
       icon: KeyRoundIcon,
+      show: true,
     },
   ];
-
+  const links = all.filter((link) => link.show);
   return (
     <>
       <header className="flex flex-col gap-1">
@@ -45,7 +75,7 @@ export function HomePage() {
         <p className="text-muted-foreground">{t('homeIntro')}</p>
       </header>
 
-      {(user.role === 'STOREKEEPER' || user.role === 'TECHNICIAN') && (
+      {!can(user, 'users.read', 'roles.manage') && (
         <Alert>
           <InfoIcon />
           <AlertTitle>{t('comingSoonTitle')}</AlertTitle>
@@ -66,7 +96,7 @@ export function HomePage() {
             <dt className="text-muted-foreground">{t('email')}</dt>
             <dd>{user.email}</dd>
             <dt className="text-muted-foreground">{t('role')}</dt>
-            <dd>{t(`role_${user.role}`)}</dd>
+            <dd>{roleLabel(user.role)}</dd>
           </dl>
         </CardContent>
       </Card>
