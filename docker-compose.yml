@@ -41,11 +41,24 @@ services:
       JWT_ACCESS_SECRET: development-access-secret-change-before-production
       JWT_REFRESH_SECRET: development-refresh-secret-change-before-production
       JWT_ACCESS_EXPIRES_IN: 15m
+      # Browsers reach the API through the web container's nginx.
+      TRUST_PROXY_HOPS: 1
     depends_on:
       migrate:
         condition: service_completed_successfully
+    # Published for local tools only; users go through the web container.
     ports:
       - '3000:3000'
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '8080:8080'
 
 volumes:
   store-postgres:
