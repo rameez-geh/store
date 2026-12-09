@@ -1,20 +1,23 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AuditAction, Prisma, Role, User } from '../../generated/prisma/client.js';
+import { AuditAction, Prisma, Role } from '../../generated/prisma/client.js';
 import { AuthUser } from '../../common/types/express-request.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { hashPassword } from '../auth/password.js';
+import { ADMIN_ROLE_KEY, SYSTEM_ROLE_ID } from '../auth/permissions.js';
 import { SessionsService } from '../auth/sessions.service.js';
-import { toPublicUser } from './public-user.js';
-import { canManage } from './role-scope.js';
+import { toPublicUser, WITH_ROLE } from './public-user.js';
+import { outranks } from './rank.js';
 import { CreateUserDto, UpdateUserDto } from './users.dto.js';
 
 type Ip = string | undefined;
+type UserWithRole = Prisma.UserGetPayload<{ include: typeof WITH_ROLE }>;
 
 @Injectable()
 export class UsersService {
@@ -24,25 +27,31 @@ export class UsersService {
     private readonly audit: AuditService,
   ) {}
 
-  async list() {
-    const users = await this.prisma.user.findMany({ orderBy: [{ name: 'asc' }, { email: 'asc' }] });
+  // The SUPERADMIN is invisible to every other role.
+  async list(actor: AuthUser) {
+    const users = await this.prisma.user.findMany({
+      where: actor.role.isSystem ? {} : { role: { isSystem: false } },
+      orderBy: [{ name: 'asc' }, { email: 'asc' }],
+      include: WITH_ROLE,
+    });
     return users.map(toPublicUser);
   }
 
   async create(actor: AuthUser, dto: CreateUserDto, ip: Ip) {
-    this.assertCanManage(actor, dto.role);
+    const role = await this.assignableRole(actor, dto.roleId);
     const passwordHash = await hashPassword(dto.password);
     const user = await this.uniqueEmail(() =>
       this.prisma.$transaction(async (tx) => {
         const created = await tx.user.create({
-          data: { email: dto.email, name: dto.name, role: dto.role, passwordHash },
+          data: { email: dto.email, name: dto.name, roleId: role.id, passwordHash },
+          include: WITH_ROLE,
         });
         await this.audit.record(tx, {
           action: AuditAction.USER_CREATED,
           actorId: actor.id,
           targetUserId: created.id,
           ip,
-          metadata: { role: dto.role },
+          metadata: { role: role.name },
         });
         return created;
       }),
@@ -52,15 +61,17 @@ export class UsersService {
 
   async update(actor: AuthUser, id: string, dto: UpdateUserDto, ip: Ip) {
     const target = await this.findManageable(actor, id);
-    if (dto.role) {
-      this.assertCanManage(actor, dto.role);
-    }
     const changes: Record<string, { from: string; to: string }> = {};
-    for (const field of ['email', 'name', 'role'] as const) {
+    for (const field of ['email', 'name'] as const) {
       const to = dto[field];
       if (to !== undefined && to !== target[field]) {
         changes[field] = { from: target[field], to };
       }
+    }
+    let newRole: Role | undefined;
+    if (dto.roleId && dto.roleId !== target.roleId) {
+      newRole = await this.assignableRole(actor, dto.roleId);
+      changes.role = { from: target.role.name, to: newRole.name };
     }
     if (Object.keys(changes).length === 0) {
       return toPublicUser(target);
@@ -69,7 +80,8 @@ export class UsersService {
       this.prisma.$transaction(async (tx) => {
         const updated = await tx.user.update({
           where: { id },
-          data: { email: dto.email, name: dto.name, role: dto.role },
+          data: { email: dto.email, name: dto.name, roleId: newRole?.id },
+          include: WITH_ROLE,
         });
         await this.audit.record(tx, {
           action: AuditAction.USER_UPDATED,
@@ -87,13 +99,19 @@ export class UsersService {
   async deactivate(actor: AuthUser, id: string, ip: Ip) {
     const target = await this.findManageable(actor, id);
     const user = await this.prisma.$transaction(async (tx) => {
-      if (target.role === Role.ADMIN && target.isActive) {
-        const activeAdmins = await tx.user.count({ where: { role: Role.ADMIN, isActive: true } });
+      if (target.role.key === ADMIN_ROLE_KEY && target.isActive) {
+        const activeAdmins = await tx.user.count({
+          where: { isActive: true, role: { key: ADMIN_ROLE_KEY } },
+        });
         if (activeAdmins <= 1) {
           throw new ConflictException('The last active ADMIN cannot be deactivated');
         }
       }
-      const updated = await tx.user.update({ where: { id }, data: { isActive: false } });
+      const updated = await tx.user.update({
+        where: { id },
+        data: { isActive: false },
+        include: WITH_ROLE,
+      });
       await this.sessions.revoke(tx, { userId: id });
       await this.audit.record(tx, {
         action: AuditAction.USER_DEACTIVATED,
@@ -107,7 +125,10 @@ export class UsersService {
   }
 
   async reactivate(actor: AuthUser, id: string, ip: Ip) {
-    await this.findManageable(actor, id);
+    const target = await this.findManageable(actor, id);
+    if (!target.role.isActive) {
+      throw new ConflictException('The role of this user is deactivated');
+    }
     return this.change(actor, id, { isActive: true }, AuditAction.USER_REACTIVATED, ip);
   }
 
@@ -156,14 +177,15 @@ export class UsersService {
 
   // Server-side bootstrap only (src/cli/superadmin.ts). Never reachable over HTTP.
   async createSuperadmin(email: string, name: string, password: string) {
-    if (await this.prisma.user.findFirst({ where: { role: Role.SUPERADMIN } })) {
+    if (await this.prisma.user.findFirst({ where: { roleId: SYSTEM_ROLE_ID } })) {
       throw new ConflictException('A SUPERADMIN already exists');
     }
     const passwordHash = await hashPassword(password);
     return this.uniqueEmail(() =>
       this.prisma.$transaction(async (tx) => {
         const user = await tx.user.create({
-          data: { email, name, role: Role.SUPERADMIN, passwordHash },
+          data: { email, name, roleId: SYSTEM_ROLE_ID, passwordHash },
+          include: WITH_ROLE,
         });
         await this.audit.record(tx, {
           action: AuditAction.SUPERADMIN_CREATED,
@@ -175,7 +197,10 @@ export class UsersService {
   }
 
   async resetSuperadminPassword(password: string) {
-    const superadmin = await this.prisma.user.findFirst({ where: { role: Role.SUPERADMIN } });
+    const superadmin = await this.prisma.user.findFirst({
+      where: { roleId: SYSTEM_ROLE_ID },
+      include: WITH_ROLE,
+    });
     if (!superadmin) {
       throw new NotFoundException('No SUPERADMIN exists yet');
     }
@@ -202,25 +227,34 @@ export class UsersService {
     ip: Ip,
   ) {
     const user = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.user.update({ where: { id }, data });
+      const updated = await tx.user.update({ where: { id }, data, include: WITH_ROLE });
       await this.audit.record(tx, { action, actorId: actor.id, targetUserId: id, ip });
       return updated;
     });
     return toPublicUser(user);
   }
 
-  private assertCanManage(actor: AuthUser, role: Role): void {
-    if (!canManage(actor.role, role)) {
+  // A role the actor may hand out: it must exist, be active, and rank below the actor.
+  private async assignableRole(actor: AuthUser, roleId: string): Promise<Role> {
+    const role = await this.prisma.role.findUnique({ where: { id: roleId } });
+    if (!role || !role.isActive) {
+      throw new BadRequestException('Unknown role');
+    }
+    if (!outranks(actor.role.rank, role.rank)) {
       throw new ForbiddenException();
     }
+    return role;
   }
 
-  private async findManageable(actor: AuthUser, id: string): Promise<User> {
-    const user = await this.prisma.user.findUnique({ where: { id } });
-    if (!user) {
+  // The SUPERADMIN does not exist for anyone else (404); anyone at or above the actor's rank is 403.
+  private async findManageable(actor: AuthUser, id: string): Promise<UserWithRole> {
+    const user = await this.prisma.user.findUnique({ where: { id }, include: WITH_ROLE });
+    if (!user || (user.role.isSystem && !actor.role.isSystem)) {
       throw new NotFoundException('User not found');
     }
-    this.assertCanManage(actor, user.role);
+    if (!outranks(actor.role.rank, user.role.rank)) {
+      throw new ForbiddenException();
+    }
     return user;
   }
 

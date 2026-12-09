@@ -1,8 +1,8 @@
 import { JwtService } from '@nestjs/jwt';
 import { getOptionsToken } from '@nestjs/throttler';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { AuditAction, Role } from '../src/generated/prisma/client.js';
-import { createUser, PASSWORD, resetDatabase, signIn, startApp, TestApp } from './helpers.js';
+import { AuditAction } from '../src/generated/prisma/client.js';
+import { createUser, Role, PASSWORD, resetDatabase, signIn, startApp, TestApp } from './helpers.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -25,7 +25,12 @@ describe('authentication', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.accessToken).toEqual(expect.any(String));
-      expect(res.body.user).toMatchObject({ id: user.id, email: user.email, role: 'STOREKEEPER' });
+      expect(res.body.user).toMatchObject({
+        id: user.id,
+        email: user.email,
+        role: { key: 'STOREKEEPER', rank: 30 },
+        permissions: ['activity.read.security', 'activity.read.users'],
+      });
       expect(res.body.user.passwordHash).toBeUndefined();
       expect(JSON.stringify(res.body)).not.toContain(res.refresh);
       const cookie = res.setCookie[0];

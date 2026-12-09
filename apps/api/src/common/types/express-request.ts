@@ -1,11 +1,12 @@
 import { Request } from 'express';
-import { Role } from '../../generated/prisma/client.js';
 
 export interface AuthUser {
   id: string;
   email: string;
   name: string;
-  role: Role;
+  role: { id: string; key: string | null; name: string; rank: number; isSystem: boolean };
+  // Resolved from the role on every request (ADR 0005, ADR 0007).
+  permissions: string[];
   mustChangePassword: boolean;
   sessionId: string;
 }

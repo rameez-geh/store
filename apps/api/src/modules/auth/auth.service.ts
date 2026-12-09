@@ -3,7 +3,7 @@ import { AuditAction, User } from '../../generated/prisma/client.js';
 import { AuthUser } from '../../common/types/express-request.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
-import { toPublicUser } from '../users/public-user.js';
+import { toSessionUser, WITH_PERMISSIONS } from '../users/public-user.js';
 import { LOCK_DURATION_MS, MAX_FAILED_SIGN_INS } from './auth.constants.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { SessionsService } from './sessions.service.js';
@@ -45,11 +45,12 @@ export class AuthService {
       const fresh = await tx.user.update({
         where: { id: user.id },
         data: { failedLoginCount: 0, lockedUntil: null },
+        include: WITH_PERMISSIONS,
       });
       await this.audit.record(tx, { action: AuditAction.LOGIN_SUCCEEDED, actorId: user.id, ip });
       return { ...(await this.sessions.start(tx, user.id)), user: fresh };
     });
-    return { ...issued, user: toPublicUser(issued.user) };
+    return { ...issued, user: toSessionUser(issued.user) };
   }
 
   private async recordFailure(user: User, ip: string | undefined, reason: string, counts: boolean) {
@@ -86,8 +87,11 @@ export class AuthService {
       throw new UnauthorizedException();
     }
     const { userId, ...issued } = await this.sessions.rotate(refreshToken, ip);
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    return { ...issued, user: toPublicUser(user) };
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      include: WITH_PERMISSIONS,
+    });
+    return { ...issued, user: toSessionUser(user) };
   }
 
   // Idempotent: an unknown or already-revoked token is not an error.
@@ -112,7 +116,12 @@ export class AuthService {
   }
 
   async me(user: AuthUser) {
-    return toPublicUser(await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } }));
+    return toSessionUser(
+      await this.prisma.user.findUniqueOrThrow({
+        where: { id: user.id },
+        include: WITH_PERMISSIONS,
+      }),
+    );
   }
 
   // Keeps the current session and ends every other one.

@@ -11,14 +11,6 @@ datasource db {
 // Constraints Prisma cannot express (one SUPERADMIN, normalized email, SUPERADMIN
 // protection, append-only audit) live as raw SQL in the first migration.
 
-enum Role {
-  SUPERADMIN
-  ADMIN
-  STOREKEEPER
-  MANAGER
-  TECHNICIAN
-}
-
 enum AuditAction {
   LOGIN_SUCCEEDED
   LOGIN_FAILED
@@ -36,6 +28,11 @@ enum AuditAction {
   SESSIONS_REVOKED
   SUPERADMIN_CREATED
   SUPERADMIN_PASSWORD_RESET
+  ROLE_CREATED
+  ROLE_UPDATED
+  ROLE_DEACTIVATED
+  ROLE_REACTIVATED
+  PERMISSIONS_CHANGED
 }
 
 model User {
@@ -43,7 +40,7 @@ model User {
   email              String    @unique
   name               String
   passwordHash       String
-  role               Role
+  roleId             String    @db.Uuid
   isActive           Boolean   @default(true)
   mustChangePassword Boolean   @default(true)
   failedLoginCount   Int       @default(0)
@@ -51,9 +48,12 @@ model User {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
   sessions     Session[]
   auditAsActor AuditLog[] @relation("AuditActor")
   auditTarget  AuditLog[] @relation("AuditTarget")
+
+  @@index([roleId])
 }
 
 model Session {
@@ -94,4 +94,31 @@ model AuditLog {
   targetUser User? @relation("AuditTarget", fields: [targetUserId], references: [id], onDelete: Restrict)
 
   @@index([createdAt])
+}
+
+// Built-in roles are seeded by the migration; custom roles are created by the SUPERADMIN.
+// A lower rank is more powerful. SUPERADMIN is the only isSystem role (rank 0).
+model Role {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String?  @unique
+  name      String
+  nameAr    String?
+  rank      Int      @unique
+  isSystem  Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users       User[]
+  permissions RolePermission[]
+}
+
+// The permission matrix. Permission names come from src/modules/auth/permissions.ts.
+model RolePermission {
+  roleId     String @db.Uuid
+  permission String
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permission])
 }

@@ -4,11 +4,29 @@ import { randomUUID } from 'node:crypto';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { PrismaService } from '../src/database/prisma.service.js';
-import { Role, User } from '../src/generated/prisma/client.js';
+import { User } from '../src/generated/prisma/client.js';
 import { REFRESH_COOKIE } from '../src/modules/auth/auth.constants.js';
 import { hashPassword } from '../src/modules/auth/password.js';
+import { DEFAULT_ROLE_PERMISSIONS } from '../src/modules/auth/permissions.js';
 
 export const PASSWORD = 'Correct-Horse-1';
+
+// The built-in roles, by key. Ranks as seeded by the migration (lower is more powerful).
+export const Role = {
+  SUPERADMIN: 'SUPERADMIN',
+  ADMIN: 'ADMIN',
+  MANAGER: 'MANAGER',
+  STOREKEEPER: 'STOREKEEPER',
+  TECHNICIAN: 'TECHNICIAN',
+} as const;
+export type RoleKey = (typeof Role)[keyof typeof Role];
+export const RANK: Record<RoleKey, number> = {
+  SUPERADMIN: 0,
+  ADMIN: 10,
+  MANAGER: 20,
+  STOREKEEPER: 30,
+  TECHNICIAN: 40,
+};
 
 export interface Reply {
   status: number;
@@ -67,17 +85,45 @@ export async function startApp(
   };
 }
 
+const BUILT_IN_NAMES: Record<RoleKey, [string, string]> = {
+  SUPERADMIN: ['Super admin', 'المسؤول الأعلى'],
+  ADMIN: ['Admin', 'مسؤول'],
+  MANAGER: ['Manager', 'مدير'],
+  STOREKEEPER: ['Storekeeper', 'أمين المستودع'],
+  TECHNICIAN: ['Technician', 'فني'],
+};
+
+export const roleId = async (prisma: PrismaService, key: RoleKey): Promise<string> =>
+  (await prisma.role.findUniqueOrThrow({ where: { key } })).id;
+
 export async function resetDatabase(prisma: PrismaService): Promise<void> {
   await prisma.$executeRawUnsafe(
     'TRUNCATE "AuditLog", "RefreshToken", "Session", "User" RESTART IDENTITY',
   );
+  // Put roles and the matrix back to what the migration seeded.
+  await prisma.rolePermission.deleteMany();
+  await prisma.role.deleteMany({ where: { key: null } });
+  for (const key of Object.values(Role)) {
+    if (key === Role.SUPERADMIN) continue;
+    const [name, nameAr] = BUILT_IN_NAMES[key];
+    await prisma.role.update({
+      where: { key },
+      data: { rank: RANK[key], isActive: true, name, nameAr },
+    });
+  }
+  for (const [key, permissions] of Object.entries(DEFAULT_ROLE_PERMISSIONS)) {
+    const id = await roleId(prisma, key as RoleKey);
+    await prisma.rolePermission.createMany({
+      data: permissions.map((permission) => ({ roleId: id, permission })),
+    });
+  }
 }
 
 let passwordHash: Promise<string> | undefined;
 
 export async function createUser(
   prisma: PrismaService,
-  role: Role,
+  role: RoleKey,
   overrides: Partial<User> = {},
 ): Promise<User> {
   passwordHash ??= hashPassword(PASSWORD);
@@ -85,7 +131,7 @@ export async function createUser(
     data: {
       email: `${role.toLowerCase()}-${randomUUID().slice(0, 8)}@store.test`,
       name: `${role} user`,
-      role,
+      roleId: await roleId(prisma, role),
       passwordHash: await passwordHash,
       mustChangePassword: false,
       ...overrides,

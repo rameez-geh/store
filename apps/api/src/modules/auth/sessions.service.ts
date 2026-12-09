@@ -7,6 +7,7 @@ import { AuthUser } from '../../common/types/express-request.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { SESSION_LIFETIME_MS } from './auth.constants.js';
+import { permissionsFor } from './permissions.js';
 
 export interface IssuedSession {
   accessToken: string;
@@ -130,7 +131,7 @@ export class SessionsService {
     }
     const session = await this.prisma.session.findUnique({
       where: { id: payload.sid },
-      include: { user: true },
+      include: { user: { include: { role: { include: { permissions: true } } } } },
     });
     if (
       !session ||
@@ -142,6 +143,20 @@ export class SessionsService {
       return null;
     }
     const { id, email, name, role, mustChangePassword } = session.user;
-    return { id, email, name, role, mustChangePassword, sessionId: session.id };
+    return {
+      id,
+      email,
+      name,
+      role: {
+        id: role.id,
+        key: role.key,
+        name: role.name,
+        rank: role.rank,
+        isSystem: role.isSystem,
+      },
+      permissions: permissionsFor(role),
+      mustChangePassword,
+      sessionId: session.id,
+    };
   }
 }

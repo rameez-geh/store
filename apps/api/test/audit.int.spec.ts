@@ -1,8 +1,19 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Role } from '../src/generated/prisma/client.js';
-import { createUser, PASSWORD, resetDatabase, signIn, startApp, TestApp } from './helpers.js';
+import { AuditAction } from '../src/generated/prisma/client.js';
+import {
+  createUser,
+  PASSWORD,
+  resetDatabase,
+  Role,
+  roleId,
+  signIn,
+  startApp,
+  type TestApp,
+} from './helpers.js';
 
-describe('audit log', () => {
+type Entry = { action: string; category: string };
+
+describe('activity log', () => {
   let app: TestApp;
   beforeAll(async () => {
     app = await startApp();
@@ -10,13 +21,22 @@ describe('audit log', () => {
   afterAll(() => app.close());
   beforeEach(() => resetDatabase(app.prisma));
 
-  it('is readable by every signed-in role and by nobody else', async () => {
+  const actions = (body: { items: Entry[] }) => body.items.map((i) => i.action).sort();
+
+  it('is readable by every default role and by nobody who is signed out', async () => {
     expect((await app.call('GET', '/audit-logs')).status).toBe(401);
     for (const role of Object.values(Role)) {
       const user = await createUser(app.prisma, role);
       const { token } = await signIn(app, user.email);
       expect((await app.call('GET', '/audit-logs', { token })).status, role).toBe(200);
     }
+  });
+
+  it('needs an activity permission from the matrix', async () => {
+    const user = await createUser(app.prisma, Role.TECHNICIAN);
+    const { token } = await signIn(app, user.email);
+    await app.prisma.rolePermission.deleteMany({ where: { role: { key: Role.TECHNICIAN } } });
+    expect((await app.call('GET', '/audit-logs', { token })).status).toBe(403);
   });
 
   it('never records passwords, hashes, or tokens', async () => {
@@ -31,7 +51,7 @@ describe('audit log', () => {
       body: {
         email: 'new@store.test',
         name: 'New',
-        role: 'STOREKEEPER',
+        roleId: await roleId(app.prisma, Role.STOREKEEPER),
         password: 'Initial-pass-88',
       },
     });
@@ -46,7 +66,7 @@ describe('audit log', () => {
 
     const res = await app.call('GET', '/audit-logs?limit=200', { token: rotated.body.accessToken });
     expect(res.status).toBe(200);
-    expect(res.body.items.map((i: { action: string }) => i.action).sort()).toEqual([
+    expect(actions(res.body)).toEqual([
       'LOGIN_FAILED',
       'LOGIN_SUCCEEDED',
       'PASSWORD_CHANGED',
@@ -86,5 +106,82 @@ describe('audit log', () => {
 
     expect((await app.call('GET', '/audit-logs?limit=201', { token })).status).toBe(400);
     expect((await app.call('GET', '/audit-logs?offset=-1', { token })).status).toBe(400);
+  });
+
+  describe('what each viewer sees (rank and superadmin rules)', () => {
+    // One entry per person, so each viewer's slice is easy to read.
+    async function seed() {
+      const people = {
+        superadmin: await createUser(app.prisma, Role.SUPERADMIN),
+        admin: await createUser(app.prisma, Role.ADMIN),
+        manager: await createUser(app.prisma, Role.MANAGER),
+        technician: await createUser(app.prisma, Role.TECHNICIAN),
+      };
+      const log = (actorId: string | null, targetUserId: string | null, action: AuditAction) =>
+        app.prisma.auditLog.create({ data: { actorId, targetUserId, action } });
+      await log(people.superadmin.id, null, AuditAction.LOGIN_SUCCEEDED);
+      await log(people.admin.id, null, AuditAction.LOGIN_SUCCEEDED);
+      await log(people.manager.id, null, AuditAction.LOGIN_SUCCEEDED);
+      await log(people.technician.id, null, AuditAction.LOGIN_SUCCEEDED);
+      await log(people.superadmin.id, people.admin.id, AuditAction.USER_CREATED);
+      await log(people.admin.id, people.technician.id, AuditAction.USER_CREATED);
+      await log(null, null, AuditAction.LOGIN_FAILED); // unknown email
+      await log(null, people.technician.id, AuditAction.ACCOUNT_LOCKED);
+      await log(null, people.superadmin.id, AuditAction.SUPERADMIN_PASSWORD_RESET);
+      return people;
+    }
+
+    const seen = async (user: { email: string }, query = '') => {
+      const { token } = await signIn(app, user.email);
+      const res = await app.call('GET', `/audit-logs?limit=200${query}`, { token });
+      return res.body as { items: (Entry & { actor: { id: string } | null })[]; total: number };
+    };
+
+    it('shows the SUPERADMIN everything', async () => {
+      const { superadmin } = await seed();
+      const body = await seen(superadmin);
+      // 9 seeded entries plus the SUPERADMIN's own sign-in just now.
+      expect(body.total).toBe(10);
+    });
+
+    it('shows an ADMIN entries by admins and below, never the SUPERADMIN or unattributed ones', async () => {
+      const { admin, superadmin } = await seed();
+      const body = await seen(admin);
+      // The admin's seeded and just-now sign-ins, manager and technician sign-ins, the user the
+      // admin created, the technician's lock. Not: superadmin sign-in, "superadmin created admin",
+      // unknown-email failure, superadmin password reset.
+      expect(body.total).toBe(6);
+      expect(JSON.stringify(body)).not.toContain(superadmin.email);
+      expect(body.items.some((i) => i.action === 'SUPERADMIN_PASSWORD_RESET')).toBe(false);
+    });
+
+    it('shows a MANAGER only entries by managers and below', async () => {
+      const { manager, admin } = await seed();
+      const body = await seen(manager);
+      expect(body.items.every((i) => i.actor?.id !== admin.id)).toBe(true);
+      // The manager's seeded and just-now sign-ins, the technician's sign-in and lock.
+      expect(body.total).toBe(4);
+    });
+
+    it('limits a category to roles that hold its permission', async () => {
+      const { admin } = await seed();
+      await app.prisma.rolePermission.deleteMany({
+        where: { role: { key: Role.ADMIN }, permission: 'activity.read.security' },
+      });
+      const body = await seen(admin);
+      expect(body.items.every((i) => i.category === 'users')).toBe(true);
+      expect(body.total).toBe(1);
+
+      const none = await seen(admin, '&category=security');
+      expect(none.total).toBe(0);
+    });
+
+    it('filters by category and rejects unknown ones', async () => {
+      const { superadmin } = await seed();
+      const security = await seen(superadmin, '&category=security');
+      expect(security.items.every((i) => i.category === 'security')).toBe(true);
+      const { token } = await signIn(app, superadmin.email);
+      expect((await app.call('GET', '/audit-logs?category=nope', { token })).status).toBe(400);
+    });
   });
 });
