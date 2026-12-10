@@ -54,7 +54,7 @@ export class RolesService {
         const created = await tx.role.create({
           data: { name: dto.name, nameAr: dto.nameAr || null, rank: dto.rank },
         });
-        await this.record(tx, actor, AuditAction.ROLE_CREATED, created, ip, { rank: created.rank });
+        await this.record(tx, actor, AuditAction.ROLE_CREATED, created, ip);
         return created;
       }),
     );
@@ -157,7 +157,13 @@ export class RolesService {
       action,
       actorId: actor.id,
       ip,
-      metadata: { roleId: role.id, role: role.name, ...extra },
+      metadata: {
+        roleId: role.id,
+        role: role.name,
+        nameAr: role.nameAr ?? '',
+        rank: role.rank,
+        ...extra,
+      },
     });
   }
 

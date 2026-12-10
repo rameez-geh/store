@@ -27,6 +27,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { describeEntry, type ActivityEntry } from '@/lib/activity-details';
 import { api } from '@/lib/api';
 import { can, useUser } from '@/lib/session';
 import { useI18n, type MessageKey } from '@/lib/i18n';
@@ -40,17 +41,14 @@ interface Person {
   email: string;
 }
 
-interface AuditEntry {
+interface AuditEntry extends ActivityEntry {
   id: string;
   createdAt: string;
-  action: string;
-  metadata: { role?: string } | null;
   actor: Person | null;
   targetUser: Person | null;
 }
-
 export function ActivityPage() {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, label } = useI18n();
   const user = useUser();
   const [offset, setOffset] = useState(0);
   const [category, setCategory] = useState('all');
@@ -65,14 +63,21 @@ export function ActivityPage() {
 
   const total = log.data?.total ?? 0;
   const categories = CATEGORIES.filter((c) => can(user, `activity.read.${c}`));
-  // Role events have no user; they name the role instead.
-  const affected = (entry: AuditEntry) =>
-    entry.targetUser?.name ??
-    (entry.metadata?.role ? t('roleAffected', { name: entry.metadata.role }) : '—');
+  // Name and email as they were when it happened (stored with the entry), not as they are now.
+  const person = (entry: AuditEntry, who: 'actor' | 'target') =>
+    entry.metadata?.[who] ?? (who === 'actor' ? entry.actor : entry.targetUser);
   // Entries without an actor were either a sign-in with an unknown email or the server CLI.
-  const actorName = (entry: AuditEntry) =>
-    entry.actor?.name ?? (entry.action === 'LOGIN_FAILED' ? t('notSignedIn') : t('serverCommand'));
-
+  const actorFor = (entry: AuditEntry) =>
+    person(entry, 'actor') ?? {
+      name: entry.action === 'LOGIN_FAILED' ? t('notSignedIn') : t('serverCommand'),
+      email: '',
+    };
+  // Role events have no user; they name the role instead.
+  const affectedFor = (entry: AuditEntry) =>
+    person(entry, 'target') ??
+    (entry.metadata?.role
+      ? { name: t('roleAffected', { name: entry.metadata.role }), email: '' }
+      : null);
   return (
     <>
       <PageHeader
@@ -134,13 +139,14 @@ export function ActivityPage() {
                   <TableHead>{t('whatHappened')}</TableHead>
                   <TableHead>{t('doneBy')}</TableHead>
                   <TableHead>{t('userAffected')}</TableHead>
+                  <TableHead>{t('details')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {log.isPending
                   ? Array.from({ length: 6 }, (_, i) => (
                       <TableRow key={i}>
-                        <TableCell colSpan={4}>
+                        <TableCell colSpan={5}>
                           <Skeleton className="h-5 w-full" />
                         </TableCell>
                       </TableRow>
@@ -151,8 +157,19 @@ export function ActivityPage() {
                           {formatDateTime(entry.createdAt)}
                         </TableCell>
                         <TableCell>{t(`action_${entry.action}` as MessageKey)}</TableCell>
-                        <TableCell>{actorName(entry)}</TableCell>
-                        <TableCell>{affected(entry)}</TableCell>
+                        <TableCell>
+                          <Who person={actorFor(entry)} />
+                        </TableCell>
+                        <TableCell>
+                          <Who person={affectedFor(entry)} />
+                        </TableCell>
+                        <TableCell>
+                          <ul className="flex flex-col gap-1 text-sm">
+                            {describeEntry(entry, t, label, formatDateTime).map((line) => (
+                              <li key={line}>{line}</li>
+                            ))}
+                          </ul>
+                        </TableCell>
                       </TableRow>
                     ))}
               </TableBody>
@@ -191,5 +208,16 @@ export function ActivityPage() {
         </>
       )}
     </>
+  );
+}
+
+// A name with the email under it, so two people with similar names can be told apart.
+function Who({ person }: { person: { name: string; email: string } | null }) {
+  if (!person) return <>—</>;
+  return (
+    <div className="flex flex-col">
+      <span>{person.name}</span>
+      {person.email && <span className="text-xs text-muted-foreground">{person.email}</span>}
+    </div>
   );
 }

@@ -108,6 +108,89 @@ describe('activity log', () => {
     expect((await app.call('GET', '/audit-logs?offset=-1', { token })).status).toBe(400);
   });
 
+  describe('context kept for later investigation', () => {
+    it('records who and what at the time, so later renames cannot rewrite history', async () => {
+      const admin = await createUser(app.prisma, Role.ADMIN);
+      const tech = await createUser(app.prisma, Role.TECHNICIAN, { name: 'Old Name' });
+      const { token } = await signIn(app, admin.email);
+      const manager = await roleId(app.prisma, Role.MANAGER);
+
+      await app.call('PATCH', `/users/${tech.id}`, {
+        token,
+        body: { name: 'New Name', roleId: manager },
+      });
+      await app.call('PATCH', `/users/${tech.id}/deactivate`, { token });
+      // Rename again and rename the admin: the older entries must keep what was true then.
+      await app.prisma.user.update({ where: { id: tech.id }, data: { name: 'Third Name' } });
+      await app.prisma.user.update({ where: { id: admin.id }, data: { name: 'Renamed Admin' } });
+
+      const { body } = await app.call('GET', '/audit-logs?limit=50&category=users', { token });
+      type Item = { action: string; ip: string | null; metadata: Record<string, unknown> };
+      const byAction = (a: string) => body.items.find((i: Item) => i.action === a) as Item;
+
+      const updated = byAction('USER_UPDATED');
+      expect(updated.metadata).toEqual({
+        changes: {
+          name: { from: 'Old Name', to: 'New Name' },
+          role: { from: 'Technician', to: 'Manager' },
+        },
+        actor: { name: `${Role.ADMIN} user`, email: admin.email, role: 'Admin' },
+        target: { name: 'New Name', email: tech.email, role: 'Manager' },
+      });
+      expect(updated.ip).toBeTruthy();
+
+      const deactivated = byAction('USER_DEACTIVATED');
+      expect(deactivated.metadata).toMatchObject({
+        actor: { name: `${Role.ADMIN} user` },
+        target: { name: 'New Name', email: tech.email },
+      });
+    });
+
+    it('records the reason for a failed sign-in and until when a lock lasts', async () => {
+      const admin = await createUser(app.prisma, Role.ADMIN);
+      const tech = await createUser(app.prisma, Role.TECHNICIAN);
+      for (let i = 0; i < 5; i++) {
+        await app.call('POST', '/auth/login', {
+          body: { email: tech.email, password: 'Wrong-pass-1' },
+        });
+      }
+      const { token } = await signIn(app, admin.email);
+      const { body } = await app.call('GET', '/audit-logs?limit=50&category=security', { token });
+      type Item = { action: string; metadata: Record<string, unknown> };
+      const failed = body.items.find((i: Item) => i.action === 'LOGIN_FAILED') as Item;
+      expect(failed.metadata).toMatchObject({
+        reason: 'bad_password',
+        actor: { email: tech.email },
+      });
+      const locked = body.items.find((i: Item) => i.action === 'ACCOUNT_LOCKED') as Item;
+      expect(locked.metadata).toMatchObject({ minutes: 15, target: { email: tech.email } });
+      expect(Date.parse(locked.metadata.until as string)).toBeGreaterThan(Date.now());
+    });
+
+    it('records role and permission changes with before and after', async () => {
+      const boss = await createUser(app.prisma, Role.SUPERADMIN);
+      const { token } = await signIn(app, boss.email);
+      const id = await roleId(app.prisma, Role.STOREKEEPER);
+      await app.call('PATCH', `/roles/${id}`, { token, body: { name: 'Store clerk', rank: 35 } });
+      await app.call('PUT', `/roles/${id}/permissions`, {
+        token,
+        body: { permissions: ['users.read'] },
+      });
+      const { body } = await app.call('GET', '/audit-logs?limit=50&category=users', { token });
+      type Item = { action: string; metadata: Record<string, unknown> };
+      const updated = body.items.find((i: Item) => i.action === 'ROLE_UPDATED') as Item;
+      expect(updated.metadata).toMatchObject({
+        role: 'Store clerk',
+        changes: { name: { from: 'Storekeeper', to: 'Store clerk' }, rank: { from: 30, to: 35 } },
+      });
+      const perms = body.items.find((i: Item) => i.action === 'PERMISSIONS_CHANGED') as Item;
+      expect(perms.metadata).toMatchObject({
+        role: 'Store clerk',
+        added: ['users.read'],
+        removed: ['activity.read.security', 'activity.read.users'],
+      });
+    });
+  });
   describe('what each viewer sees (rank and superadmin rules)', () => {
     // One entry per person, so each viewer's slice is easy to read.
     async function seed() {

@@ -9,8 +9,9 @@ export interface AuditEntry {
   actorId?: string | null;
   targetUserId?: string | null;
   ip?: string | null;
-  // Never put passwords, hashes, tokens, or request bodies here.
-  metadata?: Prisma.InputJsonValue;
+  // What happened, in detail: before and after values, reasons. Never put passwords, hashes,
+  // tokens, or request bodies here.
+  metadata?: Record<string, Prisma.InputJsonValue>;
 }
 
 const PERSON = { select: { id: true, email: true, name: true } } as const;
@@ -19,11 +20,26 @@ const PERSON = { select: { id: true, email: true, name: true } } as const;
 export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
 
-  // Pass the caller's transaction so the audit row commits or rolls back with the change.
-  async record(tx: Prisma.TransactionClient, entry: AuditEntry): Promise<void> {
-    await tx.auditLog.create({ data: entry });
+  // Who a user was at this moment. Names and emails can change later; the log must not.
+  private async snapshot(tx: Prisma.TransactionClient, id?: string | null) {
+    if (!id) return undefined;
+    const user = await tx.user.findUnique({
+      where: { id },
+      select: { name: true, email: true, role: { select: { name: true } } },
+    });
+    return user && { name: user.name, email: user.email, role: user.role.name };
   }
 
+  // Pass the caller's transaction so the audit row commits or rolls back with the change.
+  // Every entry also stores who did it and who it concerned as they were at that moment.
+  async record(tx: Prisma.TransactionClient, entry: AuditEntry): Promise<void> {
+    const actor = await this.snapshot(tx, entry.actorId);
+    const target = await this.snapshot(tx, entry.targetUserId);
+    const metadata = { ...entry.metadata, ...(actor && { actor }), ...(target && { target }) };
+    await tx.auditLog.create({
+      data: { ...entry, metadata: Object.keys(metadata).length ? metadata : undefined },
+    });
+  }
   // What a viewer may see (ADR 0007): categories their role is allowed to read, and only entries
   // done by their own rank or less powerful. An entry without an actor is ranked by the user it
   // concerns. Entries with neither, and anything involving the SUPERADMIN, are SUPERADMIN-only.

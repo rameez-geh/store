@@ -293,7 +293,7 @@ describe('user management', () => {
       const audit = await app.prisma.auditLog.findFirstOrThrow({
         where: { action: AuditAction.USER_UPDATED },
       });
-      expect(audit.metadata).toEqual({
+      expect(audit.metadata).toMatchObject({
         changes: { email: { from: tech.email, to: 'renamed@store.test' } },
       });
     });

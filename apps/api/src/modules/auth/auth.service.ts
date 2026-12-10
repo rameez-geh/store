@@ -69,14 +69,16 @@ export class AuthService {
         data: { failedLoginCount: { increment: 1 } },
       });
       if (failedLoginCount >= MAX_FAILED_SIGN_INS) {
+        const lockedUntil = new Date(Date.now() + LOCK_DURATION_MS);
         await tx.user.update({
           where: { id: user.id },
-          data: { failedLoginCount: 0, lockedUntil: new Date(Date.now() + LOCK_DURATION_MS) },
+          data: { failedLoginCount: 0, lockedUntil },
         });
         await this.audit.record(tx, {
           action: AuditAction.ACCOUNT_LOCKED,
           targetUserId: user.id,
           ip,
+          metadata: { until: lockedUntil.toISOString(), minutes: LOCK_DURATION_MS / 60_000 },
         });
       }
     });
