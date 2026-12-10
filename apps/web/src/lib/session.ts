@@ -30,9 +30,11 @@ export async function signIn(email: string, password: string): Promise<void> {
 
 export async function signOut(everywhere = false): Promise<void> {
   await api(everywhere ? '/auth/logout-all' : '/auth/logout', { method: 'POST' }).catch(() => {});
-  // Drop cached data so the next person on this computer sees nothing of it.
-  queryClient.removeQueries();
+  // Set the session first so the screens notice and go to the sign-in page. Then drop everything
+  // else cached, so the next person on this computer sees nothing of it. Removing the session
+  // query itself would leave the screens watching a query that no longer exists.
   setSession(null, null);
+  queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== SESSION_KEY[0] });
 }
 
 export async function reloadUser(): Promise<void> {

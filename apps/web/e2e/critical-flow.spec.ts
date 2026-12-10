@@ -37,6 +37,8 @@ test('first sign-in, forced password change, adding an admin who then signs in',
 
   await page.getByRole('button', { name: /Account menu/ }).click();
   await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
+  // No page reload needed: signing out takes the person straight to the sign-in page.
+  await expect(page).toHaveURL(/\/sign-in$/);
 
   await signIn(page, 'e2e-admin@geh.test', 'E2e-admin-temp-1');
   await changePassword(page, 'E2e-admin-temp-1', 'E2e-admin-own-1');
